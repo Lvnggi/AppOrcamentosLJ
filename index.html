@@ -1,0 +1,3863 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#333333" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="LJ Orçamentos" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <title>LJ Orçamentos — Calhas e Impermeabilização</title>
+
+  <!-- Google Fonts: Poppins (300, 400, 500, 600, 700) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN com paleta estrita LJ -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Poppins', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+          },
+          colors: {
+            lj: {
+              dark: '#333333',
+              darker: '#242424',
+              gold: '#FDB300',
+              goldHover: '#E5A200',
+              light: '#E8E8E8',
+              soft: '#F5F5F5',
+              white: '#FFFFFF',
+              textSec: '#555555',
+              textMuted: '#777777',
+              border: '#D4D4D4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Bibliotecas para geração real de PDF e Excel (.xlsx) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" defer></script>
+
+  <style>
+    /* Tipografia global Poppins e base neutra da marca */
+    * {
+      font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: rgba(253, 179, 0, 0.2);
+    }
+
+    html, body {
+      background-color: #F5F5F5;
+      color: #333333;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Foco acessível exclusivamente na paleta LJ */
+    input:focus, textarea:focus, select:focus, button:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #FDB300;
+      border-color: #333333 !important;
+    }
+
+    /* Scrollbar discreta para atalhos horizontais no mobile */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Dimensões exatas da página A4 (96dpi: 794px x 1123px) */
+    .pdf-page {
+      width: 794px;
+      height: 1123px;
+      background-color: #FFFFFF;
+      color: #333333;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      box-shadow: 0 10px 30px rgba(36, 36, 36, 0.16);
+      border-radius: 4px;
+    }
+
+    /* Container de escala da prévia A4 no celular */
+    .preview-scale-shell {
+      position: relative;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    .preview-scale-inner {
+      transform-origin: top left;
+      width: 794px;
+    }
+
+    /* Animação suave de entrada do toast */
+    @keyframes toastSlideUp {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 16px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+
+    .toast-animate {
+      animation: toastSlideUp 0.24s ease-out forwards;
+    }
+
+    /* Spinner de carregamento na paleta LJ */
+    @keyframes ljSpin {
+      to { transform: rotate(360deg); }
+    }
+    .lj-spinner {
+      animation: ljSpin 0.8s linear infinite;
+    }
+
+    /* Regras de impressão para PDF Vetorial nativo */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      html, body {
+        background: #FFFFFF !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 210mm !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #print-stage {
+        display: block !important;
+        position: static !important;
+        width: 210mm !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      #print-stage .pdf-page {
+        width: 210mm !important;
+        height: 297mm !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        page-break-after: always;
+        break-after: page;
+      }
+
+      #print-stage .pdf-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body class="bg-lj-soft text-lj-dark min-h-screen flex flex-col">
+
+  <!-- ==================== CABEÇALHO FIXO ==================== -->
+  <header class="no-print sticky top-0 z-40 bg-lj-dark text-lj-white border-b-2 border-lj-gold shadow-md">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+      <!-- Identidade visual LJ -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="header-logo-slot" class="w-10 h-10 rounded-lg overflow-hidden border border-lj-gold/40 shrink-0 bg-lj-dark flex items-center justify-center">
+          <!-- Logo SVG LJ injetado via JS -->
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold leading-tight tracking-tight text-lj-white truncate">
+            LJ Orçamentos
+          </h1>
+          <p id="header-segment-subtitle" class="text-[11px] text-lj-light truncate leading-tight">
+            Calhas e Impermeabilização
+          </p>
+        </div>
+      </div>
+
+      <!-- Ação rápida: Configurações e Novo Orçamento -->
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="draft-status-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] text-lj-light bg-lj-darker px-2.5 py-1 rounded-full border border-lj-textSec/40">
+          <span class="w-1.5 h-1.5 rounded-full bg-lj-gold"></span>
+          Offline pronto
+        </span>
+        <button
+          id="btn-header-settings"
+          type="button"
+          class="inline-flex items-center justify-center p-2 rounded-lg bg-lj-darker hover:bg-lj-gold hover:text-lj-darker text-lj-light border border-lj-textSec/50 transition-colors cursor-pointer"
+          title="Configurações da Empresa"
+          aria-label="Configurações da Empresa"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+        <button
+          id="btn-new-quote"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-darker hover:bg-lj-gold hover:text-lj-darker text-lj-white text-xs font-semibold border border-lj-gold/60 transition-colors cursor-pointer"
+          title="Criar novo orçamento"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+          </svg>
+          <span>Novo</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navegação por 3 abas -->
+    <nav class="bg-lj-darker border-t border-lj-textSec/30">
+      <div class="max-w-3xl mx-auto grid grid-cols-3">
+        <button
+          type="button"
+          data-tab="edit"
+          class="tab-btn relative py-3 px-2 text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-lj-gold"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+          </svg>
+          <span>Editar</span>
+          <span class="tab-indicator absolute bottom-0 left-0 right-0 h-[3px] bg-lj-gold"></span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="preview"
+          class="tab-btn relative py-3 px-2 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-lj-light hover:text-lj-white"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+          </svg>
+          <span>Prévia PDF</span>
+          <span class="tab-indicator absolute bottom-0 left-0 right-0 h-[3px] bg-lj-gold hidden"></span>
+        </button>
+
+        <button
+          type="button"
+          data-tab="saved"
+          class="tab-btn relative py-3 px-2 text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer text-lj-light hover:text-lj-white"
+        >
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+          </svg>
+          <span>Salvos</span>
+          <span id="saved-count-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-lj-dark text-lj-gold border border-lj-gold/40">0</span>
+          <span class="tab-indicator absolute bottom-0 left-0 right-0 h-[3px] bg-lj-gold hidden"></span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+  <main class="no-print flex-1 w-full max-w-3xl mx-auto px-3 sm:px-4 pt-4 pb-28">
+
+    <!-- ==================== ABA 1: EDITAR ==================== -->
+    <section id="panel-edit" class="space-y-4">
+
+      <!-- Card 1: Cabeçalho e Datas -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3.5 pb-2 border-b border-lj-light">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-lj-gold inline-block"></span>
+            <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Cabeçalho e Datas</h2>
+          </div>
+          <span id="editing-indicator" class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-lj-soft text-lj-textSec border border-lj-border">
+            Rascunho atual
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-code" class="block text-xs font-medium text-lj-textSec mb-1">Código / Nº do Orçamento (opcional)</label>
+            <input
+              id="input-code"
+              type="text"
+              placeholder="Ex: #2026-001"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark placeholder-lj-textMuted"
+            />
+          </div>
+
+          <div>
+            <label for="input-issue-date" class="block text-xs font-medium text-lj-textSec mb-1">Data de Emissão</label>
+            <input
+              id="input-issue-date"
+              type="date"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark"
+            />
+          </div>
+
+          <div>
+            <label for="input-validity-days" class="block text-xs font-medium text-lj-textSec mb-1">Validade (dias)</label>
+            <input
+              id="input-validity-days"
+              type="number"
+              min="1"
+              max="365"
+              step="1"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark"
+            />
+          </div>
+
+          <div>
+            <label for="input-valid-until" class="block text-xs font-medium text-lj-textSec mb-1">Válido até (editável)</label>
+            <input
+              id="input-valid-until"
+              type="date"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Dados do Cliente e Obra -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-4 sm:p-5">
+        <div class="flex items-center gap-2 mb-3.5 pb-2 border-b border-lj-light">
+          <span class="w-1.5 h-5 rounded-full bg-lj-gold inline-block"></span>
+          <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Dados do Cliente e Obra</h2>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-client" class="block text-xs font-medium text-lj-textSec mb-1">Cliente</label>
+            <input
+              id="input-client"
+              type="text"
+              placeholder="Nome completo ou empresa"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark placeholder-lj-textMuted"
+            />
+          </div>
+
+          <div>
+            <label for="input-phone" class="block text-xs font-medium text-lj-textSec mb-1">Telefone / WhatsApp</label>
+            <input
+              id="input-phone"
+              type="tel"
+              placeholder="(11) 99999-9999"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark placeholder-lj-textMuted"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="input-address" class="block text-xs font-medium text-lj-textSec mb-1">Endereço da Obra</label>
+            <input
+              id="input-address"
+              type="text"
+              placeholder="Rua, número, módulo, bairro ou condomínio"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark placeholder-lj-textMuted"
+            />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label for="input-obra" class="block text-xs font-medium text-lj-textSec mb-1">Obra / Serviço Principal</label>
+            <input
+              id="input-obra"
+              type="text"
+              placeholder="Ex: Impermeabilização, Calhas e Rufos, Coifa"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark placeholder-lj-textMuted"
+            />
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3: Descrição da Obra -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-4 sm:p-5">
+        <div class="flex items-center gap-2 mb-3.5 pb-2 border-b border-lj-light">
+          <span class="w-1.5 h-5 rounded-full bg-lj-gold inline-block"></span>
+          <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Descrição da Obra (Apresentação)</h2>
+        </div>
+
+        <label for="input-description" class="block text-xs font-medium text-lj-textSec mb-1">Texto introdutório da proposta</label>
+        <textarea
+          id="input-description"
+          rows="4"
+          class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark leading-relaxed placeholder-lj-textMuted"
+        ></textarea>
+      </div>
+
+      <!-- Card 4: Itens do Orçamento + Catálogo Rápido -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-lj-light">
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-lj-gold inline-block"></span>
+            <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Itens do Orçamento</h2>
+          </div>
+          <button
+            id="btn-add-blank-item"
+            type="button"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5 text-lj-gold" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            Item manual
+          </button>
+        </div>
+
+        <!-- Atalhos / Catálogo Rápido -->
+        <div class="mb-4 rounded-xl bg-lj-soft/70 border border-lj-light p-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <p class="text-[11px] font-bold uppercase tracking-wider text-lj-dark">
+                Atalhos Rápidos de Serviços
+              </p>
+              <p class="text-[10px] text-lj-textMuted">Toque em um atalho para adicionar ao orçamento</p>
+            </div>
+            <button
+              id="btn-open-shortcuts-modal"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-lj-white hover:bg-lj-gold hover:text-lj-darker text-lj-dark text-xs font-semibold border border-lj-dark/80 shadow-xs transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 7.125L16.875 4.5" />
+              </svg>
+              <span>Editar Atalhos</span>
+            </button>
+          </div>
+          <div id="quick-catalog-pills" class="flex flex-wrap gap-1.5">
+            <!-- Pills geradas via JS -->
+          </div>
+        </div>
+
+        <!-- Lista dinâmica de itens -->
+        <div id="items-list" class="space-y-3">
+          <!-- Cards de itens gerados via JS -->
+        </div>
+
+        <!-- Resumo destacado do Total Geral -->
+        <div class="mt-4 rounded-xl bg-lj-dark text-lj-white p-4 flex items-center justify-between gap-3 border-l-4 border-lj-gold">
+          <div>
+            <p class="text-[11px] uppercase tracking-wider text-lj-light font-medium">Total Geral do Orçamento</p>
+            <p id="items-count-label" class="text-xs text-lj-textMuted mt-0.5">2 itens cadastrados</p>
+          </div>
+          <div id="form-grand-total" class="text-xl sm:text-2xl font-bold text-lj-gold tabular-nums text-right">
+            R$ 7.210,00
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 5: Termos, Prazos e Condições -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-4 sm:p-5">
+        <div class="flex items-center gap-2 mb-3.5 pb-2 border-b border-lj-light">
+          <span class="w-1.5 h-5 rounded-full bg-lj-gold inline-block"></span>
+          <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Termos, Prazos e Condições</h2>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="input-services" class="block text-xs font-medium text-lj-textSec mb-1">Serviços inclusos</label>
+            <textarea
+              id="input-services"
+              rows="2"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="input-deadline" class="block text-xs font-medium text-lj-textSec mb-1">Prazo para execução</label>
+            <textarea
+              id="input-deadline"
+              rows="2"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="input-payment" class="block text-xs font-medium text-lj-textSec mb-1">Condições de pagamento</label>
+            <textarea
+              id="input-payment"
+              rows="2"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+            ></textarea>
+          </div>
+
+          <div>
+            <label for="input-warranty" class="block text-xs font-medium text-lj-textSec mb-1">Garantia</label>
+            <input
+              id="input-warranty"
+              type="text"
+              class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2.5 text-sm text-lj-dark"
+            />
+          </div>
+
+          <!-- Lista editável de Observações Gerais -->
+          <div class="pt-2">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label class="text-xs font-semibold text-lj-dark">Observações Gerais</label>
+              <button
+                id="btn-add-observation"
+                type="button"
+                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-lj-soft hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border transition-colors cursor-pointer"
+              >
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                </svg>
+                Adicionar
+              </button>
+            </div>
+            <div id="observations-list" class="space-y-2">
+              <!-- Observações renderizadas via JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 6: Dados da Empresa (Acordeão recolhido por padrão) -->
+      <div id="card-company-settings" class="bg-lj-white rounded-xl border border-lj-light shadow-sm overflow-hidden">
+        <button
+          id="btn-toggle-company"
+          type="button"
+          class="w-full px-4 sm:px-5 py-3.5 flex items-center justify-between gap-2 text-left bg-lj-white hover:bg-lj-soft transition-colors cursor-pointer"
+          aria-expanded="false"
+        >
+          <div class="flex items-center gap-2">
+            <span class="w-1.5 h-5 rounded-full bg-lj-dark inline-block"></span>
+            <div>
+              <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Dados da Empresa e Logo</h2>
+              <p class="text-[11px] text-lj-textMuted">Configurações salvas automaticamente no aparelho</p>
+            </div>
+          </div>
+          <svg id="company-chevron" class="w-5 h-5 text-lj-textSec transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+          </svg>
+        </button>
+
+        <div id="company-accordion-body" class="hidden px-4 sm:px-5 pb-5 pt-2 border-t border-lj-light space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="input-company-segment" class="block text-xs font-medium text-lj-textSec mb-1">Segmento / Título</label>
+              <input
+                id="input-company-segment"
+                type="text"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+              />
+            </div>
+
+            <div>
+              <label for="input-company-contact" class="block text-xs font-medium text-lj-textSec mb-1">Contato / WhatsApp</label>
+              <input
+                id="input-company-contact"
+                type="text"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+              />
+            </div>
+
+            <div>
+              <label for="input-company-responsible" class="block text-xs font-medium text-lj-textSec mb-1">Responsável</label>
+              <input
+                id="input-company-responsible"
+                type="text"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+              />
+            </div>
+
+            <div>
+              <label for="input-company-role" class="block text-xs font-medium text-lj-textSec mb-1">Cargo</label>
+              <input
+                id="input-company-role"
+                type="text"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+              />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="input-company-default-desc" class="block text-xs font-medium text-lj-textSec mb-1">Texto padrão de apresentação (para novos orçamentos)</label>
+              <textarea
+                id="input-company-default-desc"
+                rows="3"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-xs sm:text-sm text-lj-dark leading-relaxed"
+              ></textarea>
+            </div>
+          </div>
+
+          <!-- Upload de Logo PNG Opcional -->
+          <div class="pt-2 border-t border-lj-light">
+            <label class="block text-xs font-semibold text-lj-dark mb-2">Logotipo (Padrão vetorial LJ ou PNG próprio)</label>
+            <div class="flex flex-wrap items-center gap-3">
+              <div id="settings-logo-preview" class="w-16 h-16 rounded-lg overflow-hidden border border-lj-border bg-lj-dark flex items-center justify-center shrink-0">
+                <!-- Preview do logo -->
+              </div>
+              <div class="flex flex-wrap gap-2 flex-1">
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-white text-xs font-semibold cursor-pointer transition-colors">
+                  <svg class="w-4 h-4 text-lj-gold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                  </svg>
+                  <span>Enviar PNG</span>
+                  <input id="input-logo-upload" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" />
+                </label>
+
+                <button
+                  id="btn-restore-logo"
+                  type="button"
+                  class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-soft hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border transition-colors cursor-pointer"
+                >
+                  Restaurar Logo LJ Vetorial
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Instalação no Celular (PWA Offline) -->
+          <div class="pt-3 border-t border-lj-light space-y-2.5">
+            <div>
+              <p class="text-xs font-semibold text-lj-dark">Instalar no Celular (App PWA 100% Offline)</p>
+              <p class="text-[11px] text-lj-textMuted leading-relaxed">
+                Gera o pacote com <code class="font-semibold text-lj-dark">manifest.json</code>, <code class="font-semibold text-lj-dark">sw.js</code> e ícones LJ para hospedar grátis e usar sem internet.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="btn-install-pwa"
+                type="button"
+                class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-lj-gold hover:bg-lj-goldHover text-lj-darker text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 1.5H8.25A2.25 2.25 0 006 3.75v16.5a2.25 2.25 0 002.25 2.25h7.5A2.25 2.25 0 0018 20.25V3.75a2.25 2.25 0 00-2.25-2.25H13.5m-3 0V3h3V1.5m-3 0h3m-3 18.75h3" />
+                </svg>
+                <span>Instalar Aplicativo Agora</span>
+              </button>
+
+              <button
+                id="btn-download-pwa-kit"
+                type="button"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-gold text-xs font-bold border border-lj-gold transition-colors cursor-pointer"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                </svg>
+                <span>Baixar Kit PWA (.zip)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: PRÉVIA PDF ==================== -->
+    <section id="panel-preview" class="hidden space-y-4">
+      <!-- Barra de ações da prévia -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-3 sm:p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-lj-dark">Prévia Real das Páginas A4</h2>
+            <p id="preview-page-count-info" class="text-[11px] text-lj-textMuted">Ajustada automaticamente para sua tela</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            id="btn-preview-download-pdf"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-gold hover:bg-lj-goldHover text-lj-darker text-xs font-bold shadow-xs transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+            </svg>
+            <span>Baixar PDF</span>
+          </button>
+
+          <button
+            id="btn-share-pdf"
+            type="button"
+            class="hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-gold text-xs font-bold border border-lj-gold transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z" />
+            </svg>
+            <span>Compartilhar PDF</span>
+          </button>
+
+          <button
+            id="btn-preview-download-xlsx"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-white text-xs font-semibold border border-lj-gold/70 transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-lj-gold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375" />
+            </svg>
+            <span>Baixar Excel (.xlsx)</span>
+          </button>
+
+          <button
+            id="btn-print-vector"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-soft hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5zm-3 0h.008v.008H15V10.5z" />
+            </svg>
+            <span>Imprimir / PDF Vetorial</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Palco responsivo onde as páginas A4 são exibidas com escala -->
+      <div id="preview-wrapper" class="w-full space-y-5 flex flex-col items-center">
+        <!-- Páginas renderizadas via JS -->
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: SALVOS ==================== -->
+    <section id="panel-saved" class="hidden space-y-4">
+      <!-- Busca e Backup JSON -->
+      <div class="bg-lj-white rounded-xl border border-lj-light shadow-sm p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm sm:text-base font-semibold text-lj-dark">Orçamentos Salvos</h2>
+            <p class="text-[11px] text-lj-textMuted">Armazenados localmente no seu dispositivo (100% offline)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              id="btn-export-backup"
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-soft hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border transition-colors cursor-pointer"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>Backup JSON</span>
+            </button>
+
+            <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-white text-xs font-semibold cursor-pointer transition-colors">
+              <svg class="w-3.5 h-3.5 text-lj-gold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              </svg>
+              <span>Importar</span>
+              <input id="input-import-backup" type="file" accept="application/json,.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div class="relative">
+          <svg class="w-4 h-4 text-lj-textMuted absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+          </svg>
+          <input
+            id="input-search-saved"
+            type="search"
+            placeholder="Buscar por cliente, obra, endereço ou código..."
+            class="w-full rounded-lg border border-lj-border bg-lj-soft pl-9 pr-3 py-2.5 text-sm text-lj-dark placeholder-lj-textMuted"
+          />
+        </div>
+      </div>
+
+      <!-- Lista de orçamentos salvos -->
+      <div id="saved-quotes-list" class="space-y-3">
+        <!-- Cards renderizados via JS -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== BARRA INFERIOR FIXA (STICKY FOOTER) ==================== -->
+  <footer class="no-print fixed bottom-0 left-0 right-0 z-40 bg-lj-white border-t border-lj-light shadow-[0_-4px_16px_rgba(36,36,36,0.08)]">
+    <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 grid grid-cols-3 gap-2">
+      <!-- Botão Salvar -->
+      <button
+        id="btn-save-quote"
+        type="button"
+        class="flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl bg-lj-soft hover:bg-lj-light text-lj-dark border border-lj-border text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+      >
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+        </svg>
+        <span>Salvar</span>
+      </button>
+
+      <!-- Botão Baixar PDF (Destaque #FDB300) -->
+      <button
+        id="btn-download-pdf"
+        type="button"
+        class="flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl bg-lj-gold hover:bg-lj-goldHover text-lj-darker text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
+      >
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+        </svg>
+        <span class="truncate">Baixar PDF</span>
+      </button>
+
+      <!-- Botão Baixar Excel (.xlsx) (#333333 + borda/ícone #FDB300) -->
+      <button
+        id="btn-download-xlsx"
+        type="button"
+        class="flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-3 rounded-xl bg-lj-dark hover:bg-lj-darker text-lj-white border border-lj-gold text-xs sm:text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+      >
+        <svg class="w-4 h-4 shrink-0 text-lj-gold" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125M12 10.875v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 10.875c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125M13.125 12h7.5m-7.5 0c-.621 0-1.125.504-1.125 1.125M20.625 12c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125m-17.25 0h7.5M12 14.625v-1.5m0 1.5c0 .621-.504 1.125-1.125 1.125M12 14.625c0 .621.504 1.125 1.125 1.125m-2.25 0c.621 0 1.125.504 1.125 1.125m0 0v1.5c0 .621-.504 1.125-1.125 1.125" />
+        </svg>
+        <span class="truncate">Excel .xlsx</span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ==================== STAGE OFFSCREEN PARA CAPTURA PDF (794px EXATOS) ==================== -->
+  <div id="pdf-capture-stage" aria-hidden="true" style="position: fixed; left: -12000px; top: 0; width: 794px; z-index: -1; pointer-events: none; background: #FFFFFF;"></div>
+
+  <!-- ==================== STAGE DE IMPRESSÃO VETORIAL ==================== -->
+  <div id="print-stage" class="hidden"></div>
+
+  <!-- ==================== OVERLAY DE CARREGAMENTO ==================== -->
+  <div id="loading-overlay" class="no-print hidden fixed inset-0 z-50 bg-lj-darker/75 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-lj-dark text-lj-white rounded-2xl border-2 border-lj-gold px-6 py-5 max-w-xs w-full text-center shadow-2xl">
+      <div class="w-10 h-10 rounded-full border-4 border-lj-light/25 border-t-lj-gold lj-spinner mx-auto mb-3"></div>
+      <p id="loading-title" class="text-sm font-semibold text-lj-white">Gerando documento...</p>
+      <p id="loading-subtitle" class="text-xs text-lj-light mt-1">Aguarde um instante</p>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO CUSTOMIZADO (SEM alert/confirm) ==================== -->
+  <div id="confirm-modal" class="no-print hidden fixed inset-0 z-50 bg-lj-darker/70 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-lj-white rounded-2xl border border-lj-light shadow-2xl max-w-sm w-full overflow-hidden">
+      <div class="bg-lj-dark px-5 py-3.5 border-b-2 border-lj-gold">
+        <h3 id="confirm-modal-title" class="text-sm font-bold text-lj-white">Confirmar ação</h3>
+      </div>
+      <div class="p-5">
+        <p id="confirm-modal-message" class="text-sm text-lj-textSec leading-relaxed"></p>
+      </div>
+      <div class="px-5 pb-4 flex items-center justify-end gap-2">
+        <button
+          id="confirm-modal-cancel"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-lj-soft hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border cursor-pointer transition-colors"
+        >
+          Cancelar
+        </button>
+        <button
+          id="confirm-modal-ok"
+          type="button"
+          class="px-4 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-gold text-xs font-bold border border-lj-gold cursor-pointer transition-colors"
+        >
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL GERENCIAR ATALHOS DE SERVIÇOS ==================== -->
+  <div id="shortcuts-modal" class="no-print hidden fixed inset-0 z-50 bg-lj-darker/75 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-lj-white w-full sm:max-w-xl max-h-[92vh] rounded-t-2xl sm:rounded-2xl border border-lj-light shadow-2xl flex flex-col overflow-hidden">
+      <!-- Cabeçalho do Modal -->
+      <div class="bg-lj-dark text-lj-white px-4 sm:px-5 py-3.5 border-b-2 border-lj-gold flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="w-2 h-5 rounded-full bg-lj-gold shrink-0"></span>
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-bold leading-tight truncate">Gerenciar Atalhos de Serviços</h3>
+            <p class="text-[11px] text-lj-light truncate">Salvos offline no aparelho e incluídos no backup</p>
+          </div>
+        </div>
+        <button
+          id="btn-close-shortcuts-modal"
+          type="button"
+          class="p-2 rounded-lg bg-lj-darker hover:bg-lj-gold hover:text-lj-darker text-lj-light transition-colors cursor-pointer shrink-0"
+          aria-label="Fechar gerenciador de atalhos"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Corpo rolável -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <!-- Formulário Criar / Editar Atalho -->
+        <form id="shortcut-editor-form" class="rounded-xl bg-lj-soft border border-lj-border p-3.5 sm:p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="shortcut-form-mode-badge" class="inline-flex items-center gap-1.5 text-xs font-bold text-lj-dark">
+              <span class="w-2 h-2 rounded-full bg-lj-gold"></span>
+              Novo Atalho
+            </span>
+            <button
+              id="btn-cancel-shortcut-edit"
+              type="button"
+              class="hidden text-xs font-semibold text-lj-textSec hover:text-lj-dark underline cursor-pointer"
+            >
+              Cancelar edição
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="shortcut-input-label" class="block text-[11px] font-medium text-lj-textSec mb-1">Rótulo curto do botão *</label>
+              <input
+                id="shortcut-input-label"
+                type="text"
+                required
+                placeholder="Ex: Calha Corte 30"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark placeholder-lj-textMuted"
+              />
+            </div>
+
+            <div>
+              <label for="shortcut-input-type" class="block text-[11px] font-medium text-lj-textSec mb-1">Tipo padrão</label>
+              <input
+                id="shortcut-input-type"
+                type="text"
+                list="shortcut-type-presets"
+                placeholder="Mão de obra e material"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark placeholder-lj-textMuted"
+              />
+              <datalist id="shortcut-type-presets">
+                <option value="Mão de obra e material"></option>
+                <option value="Apenas mão de obra"></option>
+                <option value="Apenas material"></option>
+              </datalist>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label for="shortcut-input-desc" class="block text-[11px] font-medium text-lj-textSec mb-1">Descrição completa no orçamento *</label>
+              <input
+                id="shortcut-input-desc"
+                type="text"
+                required
+                placeholder="Ex: Fornecimento e instalação de calha chapa galvanizada corte 30"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark placeholder-lj-textMuted"
+              />
+            </div>
+
+            <div>
+              <label for="shortcut-input-unit" class="block text-[11px] font-medium text-lj-textSec mb-1">Unidade padrão</label>
+              <select
+                id="shortcut-input-unit"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+              >
+                <option value="m²">m²</option>
+                <option value="m">m</option>
+                <option value="un">un</option>
+                <option value="vb">vb</option>
+                <option value="conj">conj</option>
+                <option value="pç">pç</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="shortcut-input-price" class="block text-[11px] font-medium text-lj-textSec mb-1">Valor unitário padrão (R$)</label>
+              <input
+                id="shortcut-input-price"
+                type="number"
+                inputmode="decimal"
+                step="0.01"
+                min="0"
+                placeholder="0,00"
+                class="w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark tabular-nums"
+              />
+            </div>
+          </div>
+
+          <div class="pt-1 flex justify-end">
+            <button
+              id="btn-submit-shortcut"
+              type="submit"
+              class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-lg bg-lj-gold hover:bg-lj-goldHover text-lj-darker text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span id="btn-submit-shortcut-text">Adicionar Atalho</span>
+            </button>
+          </div>
+        </form>
+
+        <!-- Lista de Atalhos Cadastrados -->
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-lj-dark">
+              Atalhos Cadastrados (<span id="shortcuts-count-label">0</span>)
+            </h4>
+            <span class="text-[10px] text-lj-textMuted">Use ↑ ↓ para reordenar</span>
+          </div>
+          <div id="shortcuts-manager-list" class="space-y-2">
+            <!-- Itens renderizados via JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Rodapé do Modal -->
+      <div class="px-4 sm:px-5 py-3 bg-lj-soft border-t border-lj-light flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <button
+          id="btn-restore-default-shortcuts"
+          type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lj-white hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border transition-colors cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          <span>Restaurar Padrões</span>
+        </button>
+
+        <button
+          id="btn-done-shortcuts-modal"
+          type="button"
+          class="px-5 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-gold text-xs font-bold border border-lj-gold transition-colors cursor-pointer"
+        >
+          Concluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST DE FEEDBACK ==================== -->
+  <div id="toast-container" class="no-print fixed bottom-20 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-sm pointer-events-none"></div>
+
+  <!-- ==================== LÓGICA DA APLICAÇÃO ==================== -->
+  <script>
+    (() => {
+      'use strict';
+
+      // =========================================================================
+      // 1. CONSTANTES, CHAVES DE ARMAZENAMENTO E DADOS PADRÃO
+      // =========================================================================
+      const STORAGE_KEYS = {
+        DRAFT: 'lj_orcamentos_draft_v1',
+        SAVED: 'lj_orcamentos_saved_v1',
+        COMPANY: 'lj_orcamentos_company_v1',
+        SHORTCUTS: 'lj_orcamentos_shortcuts_v1',
+      };
+
+      const ITEM_TYPE_OPTIONS = [
+        'Mão de obra e material',
+        'Apenas mão de obra',
+        'Apenas material',
+      ];
+
+      const UNIT_OPTIONS = ['m²', 'm', 'un', 'vb', 'conj', 'pç'];
+
+      const DEFAULT_DESCRIPTION_TEXT =
+        'Conforme solicitado, gostaríamos de apresentar nossa proposta para a execução dos serviços descritos na tabela abaixo, na obra em referência. Nossa proposta abrange o fornecimento de material e ferramentas necessárias, assim como a mão de obra especializada, a supervisão técnica, o treinamento e o equipamento para trabalho em altura, quando necessário, conforme a norma NR 35.';
+
+      // 9 atalhos rápidos padrão (totalmente editáveis pelo usuário)
+      const DEFAULT_SHORTCUTS = [
+        {
+          id: 'sc_limpeza_laje',
+          label: 'Limpeza Laje',
+          description: 'Limpeza e regularização da laje',
+          type: 'Mão de obra e material',
+          unit: 'm²',
+          unitPrice: 35.00,
+        },
+        {
+          id: 'sc_manta_aluminio',
+          label: 'Manta Alumínio',
+          description: 'Impermeabilização com Manta asfáltica alumínio',
+          type: 'Mão de obra e material',
+          unit: 'm²',
+          unitPrice: 140.00,
+        },
+        {
+          id: 'sc_manta_ardosiada',
+          label: 'Manta Ardosiada',
+          description: 'Impermeabilização com Manta asfáltica ardosiada',
+          type: 'Mão de obra e material',
+          unit: 'm²',
+          unitPrice: 155.00,
+        },
+        {
+          id: 'sc_calha_30',
+          label: 'Calha Corte 30',
+          description: 'Fornecimento e instalação de calha chapa galvanizada corte 30',
+          type: 'Mão de obra e material',
+          unit: 'm',
+          unitPrice: 95.00,
+        },
+        {
+          id: 'sc_calha_40',
+          label: 'Calha Corte 40',
+          description: 'Fornecimento e instalação de calha chapa galvanizada corte 40',
+          type: 'Mão de obra e material',
+          unit: 'm',
+          unitPrice: 120.00,
+        },
+        {
+          id: 'sc_rufo',
+          label: 'Rufo Galvanizado',
+          description: 'Fornecimento e instalação de rufo galvanizado',
+          type: 'Mão de obra e material',
+          unit: 'm',
+          unitPrice: 75.00,
+        },
+        {
+          id: 'sc_pingadeira',
+          label: 'Pingadeira',
+          description: 'Fornecimento e instalação de pingadeira de muro galvanizada',
+          type: 'Mão de obra e material',
+          unit: 'm',
+          unitPrice: 65.00,
+        },
+        {
+          id: 'sc_coifa',
+          label: 'Coifa Sob Medida',
+          description: 'Fabricação e instalação de coifa sob medida',
+          type: 'Mão de obra e material',
+          unit: 'un',
+          unitPrice: 1200.00,
+        },
+        {
+          id: 'sc_duto',
+          label: 'Duto Exaustão',
+          description: 'Fornecimento e instalação de duto de exaustão galvanizado',
+          type: 'Mão de obra e material',
+          unit: 'm',
+          unitPrice: 180.00,
+        },
+      ];
+
+      function cloneDefaultShortcuts() {
+        return DEFAULT_SHORTCUTS.map((sc) => ({ ...sc }));
+      }
+
+      // Dados padrão da empresa (conforme PDF enviado)
+      const DEFAULT_COMPANY = {
+        segment: 'Calhas e Impermeabilização',
+        responsible: 'Israel de Carvalho Junior',
+        role: 'Sócio',
+        contact: '(13) 99605-5022',
+        defaultDescription: DEFAULT_DESCRIPTION_TEXT,
+        customLogoDataUrl: null,
+      };
+
+      // Modelo real pré-preenchido do cliente para teste imediato
+      function createSampleQuote() {
+        return {
+          id: null,
+          code: '#2026-001',
+          issueDate: '2026-11-26',
+          validityDays: 30,
+          validUntil: '2026-12-26',
+          client: 'Silas Camara',
+          phone: '11 97206-8815',
+          address: 'Módulo 30, Alameda Urubupunga, 260 - Riviera',
+          obra: 'Impermeabilização',
+          description:
+            'Conforme solicitado, gostaríamos de apresentar nossa proposta para a execução dos serviços descritos na tabela abaixo, na obra em referência. Nossa proposta abrange o fornecimento de material e ferramentas necessárias, assim como a mão de obra especializada, a supervisão técnica, o treinamento e o equipamento para trabalho em altura, quando necessário, conforme a norma NR 35.',
+          items: [
+            {
+              id: generateUid(),
+              description: 'Limpeza e regularização da laje',
+              type: 'Mão de obra e material',
+              unit: 'm²',
+              quantity: 38,
+              unitPrice: 35.00,
+            },
+            {
+              id: generateUid(),
+              description: 'Impermeabilização com Manta asfáltica alumínio',
+              type: 'Mão de obra e material',
+              unit: 'm²',
+              quantity: 42,
+              unitPrice: 140.00,
+            },
+          ],
+          services: 'Este orçamento inclui material e mão de obra para os serviços descritos acima.',
+          deadline:
+            '15 dias úteis (dependendo das condições climáticas favoráveis para a realização do serviço). Início da execução a partir do pagamento da entrada.',
+          paymentTerms: '50% de entrada e 50% após a conclusão.',
+          warranty: '5 (cinco) anos, de acordo com o Código Civil Brasileiro.',
+          observations: [
+            'As instalações hidráulicas e elétricas devem estar concluídas.',
+            'Os serviços prestados têm garantia de 5 anos.',
+            'Não estão incluídos serviços de instalação elétrica e hidráulica, assim como a substituição de tubulações, caso seja necessário.',
+          ],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
+      // Cria um orçamento limpo pronto para preenchimento rápido
+      function createBlankQuote() {
+        const today = getTodayIsoLocal();
+        const validUntil = addDaysToIsoDate(today, 30);
+        const nextNum = String(state.savedQuotes.length + 1).padStart(3, '0');
+        const year = today.slice(0, 4);
+        return {
+          id: null,
+          code: `#${year}-${nextNum}`,
+          issueDate: today,
+          validityDays: 30,
+          validUntil,
+          client: '',
+          phone: '',
+          address: '',
+          obra: '',
+          description: state.company.defaultDescription || DEFAULT_DESCRIPTION_TEXT,
+          items: [
+            {
+              id: generateUid(),
+              description: '',
+              type: 'Mão de obra e material',
+              unit: 'm²',
+              quantity: 1,
+              unitPrice: 0,
+            },
+          ],
+          services: 'Este orçamento inclui material e mão de obra para os serviços descritos acima.',
+          deadline:
+            '15 dias úteis (dependendo das condições climáticas favoráveis para a realização do serviço). Início da execução a partir do pagamento da entrada.',
+          paymentTerms: '50% de entrada e 50% após a conclusão.',
+          warranty: '5 (cinco) anos, de acordo com o Código Civil Brasileiro.',
+          observations: [
+            'As instalações hidráulicas e elétricas devem estar concluídas.',
+            'Os serviços prestados têm garantia de 5 anos.',
+            'Não estão incluídos serviços de instalação elétrica e hidráulica, assim como a substituição de tubulações, caso seja necessário.',
+          ],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
+      // =========================================================================
+      // 2. LOGO VETORIAL LJ EXATO E CONVERSÃO PARA PNG VIA CANVAS
+      // =========================================================================
+      function getExactLJLogoSvgString(sizeAttr = '100%') {
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="${sizeAttr}" height="${sizeAttr}" role="img" aria-label="Logo LJ">
+          <rect x="0" y="0" width="256" height="256" fill="#333333"/>
+          <path d="M 60 34 H 76 V 206 H 178 V 222 H 60 Z" fill="#E8E8E8"/>
+          <path d="M 118 50 H 194 V 176 H 108 V 134 L 124 114 V 160 H 178 V 66 H 118 Z" fill="#FDB300"/>
+        </svg>`;
+      }
+
+      // Converte o logo SVG vetorial ou a imagem enviada pelo usuário para PNG DataURL nítido
+      function generateLogoPngDataUrl(targetSize = 256) {
+        return new Promise((resolve) => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = targetSize;
+            canvas.height = targetSize;
+            const ctx = canvas.getContext('2d');
+
+            if (state.company.customLogoDataUrl) {
+              const img = new Image();
+              img.onload = () => {
+                ctx.fillStyle = '#333333';
+                ctx.fillRect(0, 0, targetSize, targetSize);
+                const scale = Math.min(targetSize / img.width, targetSize / img.height);
+                const drawW = img.width * scale;
+                const drawH = img.height * scale;
+                const dx = (targetSize - drawW) / 2;
+                const dy = (targetSize - drawH) / 2;
+                ctx.drawImage(img, dx, dy, drawW, drawH);
+                resolve(canvas.toDataURL('image/png'));
+              };
+              img.onerror = () => {
+                resolve(drawVectorLJOnCanvas(targetSize));
+              };
+              img.src = state.company.customLogoDataUrl;
+              return;
+            }
+
+            // Desenho direto vetorial no Canvas 2D (zero risco de tainted canvas / CORS offline)
+            resolve(drawVectorLJOnCanvas(targetSize));
+          } catch (err) {
+            console.error('Erro ao converter logo para PNG:', err);
+            resolve(drawVectorLJOnCanvas(targetSize));
+          }
+        });
+      }
+
+      // Desenha exatamente as mesmas coordenadas do SVG viewBox 0 0 256 256 no Canvas
+      function drawVectorLJOnCanvas(targetSize = 256) {
+        const canvas = document.createElement('canvas');
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+        const ctx = canvas.getContext('2d');
+        const k = targetSize / 256;
+
+        // Fundo quadrado escuro #333333
+        ctx.fillStyle = '#333333';
+        ctx.fillRect(0, 0, targetSize, targetSize);
+
+        // Letra "L" em cinza claro #E8E8E8
+        ctx.fillStyle = '#E8E8E8';
+        ctx.beginPath();
+        ctx.moveTo(60 * k, 34 * k);
+        ctx.lineTo(76 * k, 34 * k);
+        ctx.lineTo(76 * k, 206 * k);
+        ctx.lineTo(178 * k, 206 * k);
+        ctx.lineTo(178 * k, 222 * k);
+        ctx.lineTo(60 * k, 222 * k);
+        ctx.closePath();
+        ctx.fill();
+
+        // Letra "J" em amarelo ouro #FDB300 com corte diagonal em 45° no topo da haste esquerda
+        ctx.fillStyle = '#FDB300';
+        ctx.beginPath();
+        ctx.moveTo(118 * k, 50 * k);
+        ctx.lineTo(194 * k, 50 * k);
+        ctx.lineTo(194 * k, 176 * k);
+        ctx.lineTo(108 * k, 176 * k);
+        ctx.lineTo(108 * k, 134 * k);
+        ctx.lineTo(124 * k, 114 * k);
+        ctx.lineTo(124 * k, 160 * k);
+        ctx.lineTo(178 * k, 160 * k);
+        ctx.lineTo(178 * k, 66 * k);
+        ctx.lineTo(118 * k, 66 * k);
+        ctx.closePath();
+        ctx.fill();
+
+        return canvas.toDataURL('image/png');
+      }
+
+      // =========================================================================
+      // 3. ESTADO GLOBAL DA APLICAÇÃO
+      // =========================================================================
+      const state = {
+        activeTab: 'edit',
+        company: { ...DEFAULT_COMPANY },
+        quote: createSampleQuote(),
+        savedQuotes: [],
+        shortcuts: cloneDefaultShortcuts(),
+        editingShortcutId: null,
+        logoPngDataUrl: '',
+        searchQuery: '',
+      };
+
+      // =========================================================================
+      // 4. UTILITÁRIOS DE DATA, MOEDA, SANITIZAÇÃO E UID
+      // =========================================================================
+      function generateUid() {
+        return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getTodayIsoLocal() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseIsoToLocalDate(isoStr) {
+        if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return null;
+        const [y, m, d] = isoStr.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function addDaysToIsoDate(isoStr, days) {
+        const date = parseIsoToLocalDate(isoStr);
+        if (!date) return isoStr || '';
+        const safeDays = Number.isFinite(Number(days)) ? parseInt(days, 10) : 30;
+        date.setDate(date.getDate() + safeDays);
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function diffDaysBetweenIso(startIso, endIso) {
+        const d1 = parseIsoToLocalDate(startIso);
+        const d2 = parseIsoToLocalDate(endIso);
+        if (!d1 || !d2) return 30;
+        const diffMs = d2.getTime() - d1.getTime();
+        return Math.max(0, Math.round(diffMs / 86400000));
+      }
+
+      function formatDateBR(isoStr) {
+        if (!isoStr) return '--/--/----';
+        const parts = isoStr.split('-');
+        if (parts.length !== 3) return isoStr;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function formatBRL(value) {
+        const num = Number(value) || 0;
+        return new Intl.NumberFormat('pt-BR', {
+          style: 'currency',
+          currency: 'BRL',
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+          .format(num)
+          .replace(/\u00A0/g, ' ');
+      }
+
+      function formatQtyBR(value) {
+        const num = Number(value) || 0;
+        return new Intl.NumberFormat('pt-BR', {
+          minimumFractionDigits: 0,
+          maximumFractionDigits: 2,
+        }).format(num);
+      }
+
+      function calculateItemSubtotal(item) {
+        const q = parseFloat(item.quantity) || 0;
+        const p = parseFloat(item.unitPrice) || 0;
+        return Math.round(q * p * 100) / 100;
+      }
+
+      function calculateQuoteTotal(quote = state.quote) {
+        const total = (quote.items || []).reduce((acc, item) => acc + calculateItemSubtotal(item), 0);
+        return Math.round(total * 100) / 100;
+      }
+
+      function sanitizeFilenamePart(text, fallback) {
+        const cleaned = String(text || '')
+          .replace(/[\\/:*?"<>|]/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return cleaned || fallback;
+      }
+
+      function buildQuoteFilename(ext) {
+        const obra = sanitizeFilenamePart(state.quote.obra, 'Serviços');
+        const client = sanitizeFilenamePart(state.quote.client, 'Cliente');
+        return `Orçamento - ${obra} - ${client}.${ext}`;
+      }
+
+      // =========================================================================
+      // 5. PERSISTÊNCIA EM LOCALSTORAGE
+      // =========================================================================
+      function loadFromStorage() {
+        try {
+          const companyRaw = localStorage.getItem(STORAGE_KEYS.COMPANY);
+          if (companyRaw) {
+            state.company = { ...DEFAULT_COMPANY, ...JSON.parse(companyRaw) };
+          }
+        } catch (e) {
+          console.warn('Falha ao carregar configurações da empresa:', e);
+        }
+
+        try {
+          const savedRaw = localStorage.getItem(STORAGE_KEYS.SAVED);
+          if (savedRaw) {
+            const parsed = JSON.parse(savedRaw);
+            if (Array.isArray(parsed)) state.savedQuotes = parsed;
+          }
+        } catch (e) {
+          console.warn('Falha ao carregar orçamentos salvos:', e);
+        }
+
+        try {
+          const draftRaw = localStorage.getItem(STORAGE_KEYS.DRAFT);
+          if (draftRaw) {
+            const parsedDraft = JSON.parse(draftRaw);
+            if (parsedDraft && typeof parsedDraft === 'object') {
+              state.quote = { ...createSampleQuote(), ...parsedDraft };
+            }
+          }
+        } catch (e) {
+          console.warn('Falha ao carregar rascunho:', e);
+        }
+
+        try {
+          const shortcutsRaw = localStorage.getItem(STORAGE_KEYS.SHORTCUTS);
+          if (shortcutsRaw) {
+            const parsedShortcuts = JSON.parse(shortcutsRaw);
+            if (Array.isArray(parsedShortcuts)) {
+              state.shortcuts = parsedShortcuts.map((sc) => ({
+                id: sc.id || generateUid(),
+                label: String(sc.label || sc.description || 'Serviço').trim(),
+                description: String(sc.description || sc.label || '').trim(),
+                type: String(sc.type || 'Mão de obra e material').trim(),
+                unit: UNIT_OPTIONS.includes(sc.unit) ? sc.unit : 'm²',
+                unitPrice: Number.isFinite(Number(sc.unitPrice)) ? Number(sc.unitPrice) : 0,
+              }));
+            }
+          }
+        } catch (e) {
+          console.warn('Falha ao carregar atalhos:', e);
+          state.shortcuts = cloneDefaultShortcuts();
+        }
+      }
+
+      function persistShortcuts() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SHORTCUTS, JSON.stringify(state.shortcuts));
+        } catch (e) {
+          showToast('Não foi possível salvar os atalhos localmente.');
+        }
+      }
+
+      function persistDraft() {
+        try {
+          state.quote.updatedAt = new Date().toISOString();
+          localStorage.setItem(STORAGE_KEYS.DRAFT, JSON.stringify(state.quote));
+        } catch (e) {
+          console.warn('Erro ao salvar rascunho em localStorage:', e);
+        }
+      }
+
+      function persistCompany() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.COMPANY, JSON.stringify(state.company));
+        } catch (e) {
+          showToast('Espaço de armazenamento cheio ao salvar logo.', 'dark');
+        }
+      }
+
+      function persistSavedQuotes() {
+        try {
+          localStorage.setItem(STORAGE_KEYS.SAVED, JSON.stringify(state.savedQuotes));
+          updateSavedCountBadge();
+        } catch (e) {
+          showToast('Não foi possível salvar no histórico local.', 'dark');
+        }
+      }
+
+      // =========================================================================
+      // 6. COMPONENTES DE FEEDBACK (TOAST, LOADING E MODAL DE CONFIRMAÇÃO)
+      // =========================================================================
+      let toastTimer = null;
+      function showToast(message) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        clearTimeout(toastTimer);
+        container.innerHTML = `
+          <div class="toast-animate pointer-events-auto bg-lj-dark text-lj-white border-l-4 border-lj-gold rounded-xl px-4 py-3 shadow-xl flex items-center gap-2.5 text-xs sm:text-sm font-medium">
+            <span class="w-2 h-2 rounded-full bg-lj-gold shrink-0"></span>
+            <span class="flex-1">${escapeHtml(message)}</span>
+          </div>
+        `;
+        toastTimer = setTimeout(() => {
+          container.innerHTML = '';
+        }, 3200);
+      }
+
+      function setLoading(isVisible, title = 'Processando...', subtitle = 'Aguarde um instante') {
+        const overlay = document.getElementById('loading-overlay');
+        if (!overlay) return;
+        document.getElementById('loading-title').textContent = title;
+        document.getElementById('loading-subtitle').textContent = subtitle;
+        overlay.classList.toggle('hidden', !isVisible);
+      }
+
+      function openConfirmModal({ title, message, confirmLabel = 'Confirmar', onConfirm }) {
+        const modal = document.getElementById('confirm-modal');
+        const titleEl = document.getElementById('confirm-modal-title');
+        const msgEl = document.getElementById('confirm-modal-message');
+        const okBtn = document.getElementById('confirm-modal-ok');
+        const cancelBtn = document.getElementById('confirm-modal-cancel');
+
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        okBtn.textContent = confirmLabel;
+        modal.classList.remove('hidden');
+
+        const cleanup = () => {
+          modal.classList.add('hidden');
+          okBtn.onclick = null;
+          cancelBtn.onclick = null;
+          modal.onclick = null;
+        };
+
+        cancelBtn.onclick = cleanup;
+        modal.onclick = (e) => {
+          if (e.target === modal) cleanup();
+        };
+        okBtn.onclick = () => {
+          cleanup();
+          if (typeof onConfirm === 'function') onConfirm();
+        };
+      }
+
+      // =========================================================================
+      // 7. ATUALIZAÇÃO DE LOGO E UI DO FORMULÁRIO
+      // =========================================================================
+      async function refreshLogoAssets() {
+        state.logoPngDataUrl = await generateLogoPngDataUrl(256);
+
+        const logoMarkup = state.company.customLogoDataUrl
+          ? `<img src="${state.logoPngDataUrl}" alt="Logo LJ" class="w-full h-full object-contain" />`
+          : getExactLJLogoSvgString('100%');
+
+        const headerSlot = document.getElementById('header-logo-slot');
+        const settingsPreview = document.getElementById('settings-logo-preview');
+        if (headerSlot) headerSlot.innerHTML = logoMarkup;
+        if (settingsPreview) settingsPreview.innerHTML = logoMarkup;
+
+        document.getElementById('header-segment-subtitle').textContent =
+          state.company.segment || 'Calhas e Impermeabilização';
+
+        if (state.activeTab === 'preview') {
+          renderPreviewPages();
+        }
+      }
+
+      function populateFormFromState() {
+        const q = state.quote;
+        document.getElementById('input-code').value = q.code || '';
+        document.getElementById('input-issue-date').value = q.issueDate || '';
+        document.getElementById('input-validity-days').value = q.validityDays ?? 30;
+        document.getElementById('input-valid-until').value = q.validUntil || '';
+        document.getElementById('input-client').value = q.client || '';
+        document.getElementById('input-phone').value = q.phone || '';
+        document.getElementById('input-address').value = q.address || '';
+        document.getElementById('input-obra').value = q.obra || '';
+        document.getElementById('input-description').value = q.description || '';
+        document.getElementById('input-services').value = q.services || '';
+        document.getElementById('input-deadline').value = q.deadline || '';
+        document.getElementById('input-payment').value = q.paymentTerms || '';
+        document.getElementById('input-warranty').value = q.warranty || '';
+
+        // Dados da empresa
+        document.getElementById('input-company-segment').value = state.company.segment || '';
+        document.getElementById('input-company-contact').value = state.company.contact || '';
+        document.getElementById('input-company-responsible').value = state.company.responsible || '';
+        document.getElementById('input-company-role').value = state.company.role || '';
+        document.getElementById('input-company-default-desc').value =
+          state.company.defaultDescription ?? DEFAULT_DESCRIPTION_TEXT;
+
+        const editingBadge = document.getElementById('editing-indicator');
+        editingBadge.textContent = q.id ? 'Editando salvo' : 'Rascunho atual';
+
+        renderItemsList();
+        renderObservationsList();
+        updateTotalsDisplay();
+      }
+
+      function renderQuickCatalog() {
+        const container = document.getElementById('quick-catalog-pills');
+        const shortcuts = state.shortcuts || [];
+
+        if (shortcuts.length === 0) {
+          container.innerHTML = `
+            <p class="text-xs text-lj-textMuted italic py-1">
+              Nenhum atalho cadastrado. Toque em <strong>Editar Atalhos</strong> para criar seus serviços frequentes.
+            </p>
+          `;
+          return;
+        }
+
+        container.innerHTML = shortcuts
+          .map(
+            (entry, idx) => `
+              <button
+                type="button"
+                data-catalog-idx="${idx}"
+                title="${escapeHtml(entry.description)}"
+                class="catalog-pill inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-lj-white hover:bg-lj-gold hover:text-lj-darker text-lj-dark border border-lj-border text-xs font-medium shadow-2xs transition-colors cursor-pointer"
+              >
+                <span class="font-bold text-lj-gold">+</span>
+                <span class="font-semibold">${escapeHtml(entry.label)}</span>
+                <span class="text-[10px] opacity-75">(${escapeHtml(entry.unit)} • ${formatBRL(entry.unitPrice)})</span>
+              </button>
+            `
+          )
+          .join('');
+
+        container.querySelectorAll('.catalog-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.catalogIdx);
+            const preset = state.shortcuts[idx];
+            if (!preset) return;
+            state.quote.items.push({
+              id: generateUid(),
+              description: preset.description,
+              type: preset.type || 'Mão de obra e material',
+              unit: preset.unit || 'm²',
+              quantity: 1,
+              unitPrice: Number(preset.unitPrice) || 0,
+            });
+            persistDraft();
+            renderItemsList();
+            updateTotalsDisplay();
+            showToast(`Adicionado: ${preset.label}`);
+          });
+        });
+      }
+
+      // =========================================================================
+      // 7B. GERENCIADOR COMPLETO DE ATALHOS RÁPIDOS (MODAL)
+      // =========================================================================
+      function resetShortcutForm() {
+        state.editingShortcutId = null;
+        document.getElementById('shortcut-input-label').value = '';
+        document.getElementById('shortcut-input-desc').value = '';
+        document.getElementById('shortcut-input-type').value = 'Mão de obra e material';
+        document.getElementById('shortcut-input-unit').value = 'm²';
+        document.getElementById('shortcut-input-price').value = '';
+
+        document.getElementById('shortcut-form-mode-badge').innerHTML = `
+          <span class="w-2 h-2 rounded-full bg-lj-gold"></span>
+          Novo Atalho
+        `;
+        document.getElementById('btn-submit-shortcut-text').textContent = 'Adicionar Atalho';
+        document.getElementById('btn-cancel-shortcut-edit').classList.add('hidden');
+      }
+
+      function populateShortcutFormForEdit(shortcut) {
+        state.editingShortcutId = shortcut.id;
+        document.getElementById('shortcut-input-label').value = shortcut.label || '';
+        document.getElementById('shortcut-input-desc').value = shortcut.description || '';
+        document.getElementById('shortcut-input-type').value = shortcut.type || 'Mão de obra e material';
+        document.getElementById('shortcut-input-unit').value = UNIT_OPTIONS.includes(shortcut.unit) ? shortcut.unit : 'm²';
+        document.getElementById('shortcut-input-price').value = shortcut.unitPrice ?? 0;
+
+        document.getElementById('shortcut-form-mode-badge').innerHTML = `
+          <span class="w-2 h-2 rounded-full bg-lj-dark"></span>
+          Editando: ${escapeHtml(shortcut.label)}
+        `;
+        document.getElementById('btn-submit-shortcut-text').textContent = 'Salvar Alterações';
+        document.getElementById('btn-cancel-shortcut-edit').classList.remove('hidden');
+
+        // Rola o formulário do modal para o topo no celular
+        const formEl = document.getElementById('shortcut-editor-form');
+        if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        document.getElementById('shortcut-input-label').focus();
+      }
+
+      function renderShortcutsManagerList() {
+        const listEl = document.getElementById('shortcuts-manager-list');
+        const countEl = document.getElementById('shortcuts-count-label');
+        const shortcuts = state.shortcuts || [];
+        if (countEl) countEl.textContent = String(shortcuts.length);
+
+        if (shortcuts.length === 0) {
+          listEl.innerHTML = `
+            <div class="rounded-xl border border-dashed border-lj-border bg-lj-soft p-5 text-center">
+              <p class="text-xs font-semibold text-lj-textSec">Nenhum atalho cadastrado.</p>
+              <p class="text-[11px] text-lj-textMuted mt-1">Preencha o formulário acima ou clique em "Restaurar Padrões".</p>
+            </div>
+          `;
+          return;
+        }
+
+        listEl.innerHTML = shortcuts
+          .map((sc, idx) => {
+            const isEditingThis = state.editingShortcutId === sc.id;
+            return `
+              <div class="rounded-xl border ${isEditingThis ? 'border-lj-gold bg-lj-soft ring-1 ring-lj-gold' : 'border-lj-border bg-lj-white'} p-3 flex items-start justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    <span class="w-5 h-5 rounded bg-lj-dark text-lj-gold text-[10px] font-bold inline-flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <span class="text-xs sm:text-sm font-bold text-lj-dark truncate">${escapeHtml(sc.label)}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-lj-soft text-lj-dark border border-lj-border">
+                      ${escapeHtml(sc.unit)} • ${formatBRL(sc.unitPrice)}
+                    </span>
+                  </div>
+                  <p class="text-[11px] text-lj-textSec mt-1 leading-snug">${escapeHtml(sc.description)}</p>
+                  <p class="text-[10px] text-lj-textMuted mt-0.5">${escapeHtml(sc.type || 'Mão de obra e material')}</p>
+                </div>
+
+                <div class="flex flex-col sm:flex-row items-center gap-1 shrink-0">
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-sc-action="up"
+                      data-idx="${idx}"
+                      ${idx === 0 ? 'disabled' : ''}
+                      class="p-1.5 rounded-lg bg-lj-soft border border-lj-border text-lj-dark hover:bg-lj-light disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                      title="Mover para cima"
+                      aria-label="Mover atalho para cima"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-sc-action="down"
+                      data-idx="${idx}"
+                      ${idx === shortcuts.length - 1 ? 'disabled' : ''}
+                      class="p-1.5 rounded-lg bg-lj-soft border border-lj-border text-lj-dark hover:bg-lj-light disabled:opacity-30 cursor-pointer disabled:cursor-not-allowed"
+                      title="Mover para baixo"
+                      aria-label="Mover atalho para baixo"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+                  </div>
+
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-sc-action="edit"
+                      data-idx="${idx}"
+                      class="p-1.5 rounded-lg bg-lj-gold hover:bg-lj-goldHover text-lj-darker cursor-pointer transition-colors"
+                      title="Editar atalho"
+                      aria-label="Editar atalho"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-sc-action="delete"
+                      data-idx="${idx}"
+                      class="p-1.5 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-light hover:text-lj-gold cursor-pointer transition-colors"
+                      title="Excluir atalho"
+                      aria-label="Excluir atalho"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        listEl.querySelectorAll('[data-sc-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const action = btn.dataset.scAction;
+            const idx = Number(btn.dataset.idx);
+            const arr = state.shortcuts;
+            if (!arr[idx]) return;
+
+            if (action === 'up' && idx > 0) {
+              [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+              persistShortcuts();
+              renderQuickCatalog();
+              renderShortcutsManagerList();
+            } else if (action === 'down' && idx < arr.length - 1) {
+              [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+              persistShortcuts();
+              renderQuickCatalog();
+              renderShortcutsManagerList();
+            } else if (action === 'edit') {
+              populateShortcutFormForEdit(arr[idx]);
+              renderShortcutsManagerList();
+            } else if (action === 'delete') {
+              const removed = arr[idx];
+              arr.splice(idx, 1);
+              if (state.editingShortcutId === removed.id) {
+                resetShortcutForm();
+              }
+              persistShortcuts();
+              renderQuickCatalog();
+              renderShortcutsManagerList();
+              showToast(`Atalho "${removed.label}" excluído.`);
+            }
+          });
+        });
+      }
+
+      function openShortcutsModal() {
+        resetShortcutForm();
+        renderShortcutsManagerList();
+        document.getElementById('shortcuts-modal').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeShortcutsModal() {
+        document.getElementById('shortcuts-modal').classList.add('hidden');
+        document.body.style.overflow = '';
+        resetShortcutForm();
+      }
+
+      function handleSubmitShortcutForm(e) {
+        e.preventDefault();
+        const label = document.getElementById('shortcut-input-label').value.trim();
+        const description = document.getElementById('shortcut-input-desc').value.trim();
+        const type = document.getElementById('shortcut-input-type').value.trim() || 'Mão de obra e material';
+        const unit = document.getElementById('shortcut-input-unit').value || 'm²';
+        const rawPrice = parseFloat(String(document.getElementById('shortcut-input-price').value).replace(',', '.'));
+        const unitPrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? Math.round(rawPrice * 100) / 100 : 0;
+
+        if (!label || !description) {
+          showToast('Preencha o rótulo curto e a descrição completa.');
+          return;
+        }
+
+        if (state.editingShortcutId) {
+          const target = state.shortcuts.find((s) => s.id === state.editingShortcutId);
+          if (target) {
+            target.label = label;
+            target.description = description;
+            target.type = type;
+            target.unit = unit;
+            target.unitPrice = unitPrice;
+            showToast(`Atalho "${label}" atualizado!`);
+          }
+        } else {
+          state.shortcuts.push({
+            id: generateUid(),
+            label,
+            description,
+            type,
+            unit,
+            unitPrice,
+          });
+          showToast(`Atalho "${label}" criado!`);
+        }
+
+        persistShortcuts();
+        renderQuickCatalog();
+        resetShortcutForm();
+        renderShortcutsManagerList();
+      }
+
+      function renderItemsList() {
+        const container = document.getElementById('items-list');
+        const items = state.quote.items || [];
+
+        if (items.length === 0) {
+          container.innerHTML = `
+            <div class="rounded-xl border border-dashed border-lj-border bg-lj-soft p-6 text-center">
+              <p class="text-sm font-medium text-lj-textSec">Nenhum item adicionado ainda.</p>
+              <p class="text-xs text-lj-textMuted mt-1">Toque em um atalho acima ou em "+ Item manual".</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = items
+          .map((item, idx) => {
+            const subtotal = calculateItemSubtotal(item);
+            const isPresetType = ITEM_TYPE_OPTIONS.includes(item.type);
+            const selectTypeOptions = ITEM_TYPE_OPTIONS.map(
+              (opt) => `<option value="${escapeHtml(opt)}" ${item.type === opt ? 'selected' : ''}>${escapeHtml(opt)}</option>`
+            ).join('');
+            const unitOpts = UNIT_OPTIONS.map(
+              (u) => `<option value="${escapeHtml(u)}" ${item.unit === u ? 'selected' : ''}>${escapeHtml(u)}</option>`
+            ).join('');
+
+            return `
+              <div class="item-card rounded-xl border border-lj-border bg-lj-soft/60 p-3 sm:p-4 space-y-3" data-item-id="${item.id}">
+                <!-- Cabeçalho do Item -->
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-md bg-lj-dark text-lj-gold text-xs font-bold flex items-center justify-center">
+                      ${idx + 1}
+                    </span>
+                    <span class="text-xs font-semibold text-lj-textSec uppercase tracking-wide">Item ${idx + 1}</span>
+                  </div>
+
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-action="move-up"
+                      data-idx="${idx}"
+                      ${idx === 0 ? 'disabled' : ''}
+                      class="p-1.5 rounded-lg bg-lj-white border border-lj-border text-lj-dark hover:bg-lj-light disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      title="Mover para cima"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 15.75l7.5-7.5 7.5 7.5" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-action="move-down"
+                      data-idx="${idx}"
+                      ${idx === items.length - 1 ? 'disabled' : ''}
+                      class="p-1.5 rounded-lg bg-lj-white border border-lj-border text-lj-dark hover:bg-lj-light disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
+                      title="Mover para baixo"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                      </svg>
+                    </button>
+
+                    <button
+                      type="button"
+                      data-action="remove"
+                      data-idx="${idx}"
+                      class="p-1.5 rounded-lg bg-lj-dark text-lj-light hover:bg-lj-darker hover:text-lj-gold border border-lj-dark cursor-pointer transition-colors"
+                      title="Remover item"
+                    >
+                      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Descrição -->
+                <div>
+                  <label class="block text-[11px] font-medium text-lj-textSec mb-1">Descrição do serviço</label>
+                  <input
+                    type="text"
+                    data-field="description"
+                    data-idx="${idx}"
+                    value="${escapeHtml(item.description)}"
+                    placeholder="Ex: Calha galvanizada corte 30"
+                    class="item-input w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+                  />
+                </div>
+
+                <!-- Tipo + Unidade -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-lj-textSec mb-1">Tipo</label>
+                    <select
+                      data-field="type"
+                      data-idx="${idx}"
+                      class="item-input w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+                    >
+                      ${selectTypeOptions}
+                      ${!isPresetType && item.type ? `<option value="${escapeHtml(item.type)}" selected>${escapeHtml(item.type)}</option>` : ''}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-medium text-lj-textSec mb-1">Unidade</label>
+                    <select
+                      data-field="unit"
+                      data-idx="${idx}"
+                      class="item-input w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark"
+                    >
+                      ${unitOpts}
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Quantidade + Valor Unitário + Subtotal -->
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 items-end">
+                  <div>
+                    <label class="block text-[11px] font-medium text-lj-textSec mb-1">Quantidade</label>
+                    <input
+                      type="number"
+                      inputmode="decimal"
+                      step="any"
+                      min="0"
+                      data-field="quantity"
+                      data-idx="${idx}"
+                      value="${item.quantity}"
+                      class="item-input w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark tabular-nums"
+                    />
+                  </div>
+
+                  <div>
+                    <label class="block text-[11px] font-medium text-lj-textSec mb-1">Valor Unit. (R$)</label>
+                    <input
+                      type="number"
+                      inputmode="decimal"
+                      step="0.01"
+                      min="0"
+                      data-field="unitPrice"
+                      data-idx="${idx}"
+                      value="${item.unitPrice}"
+                      class="item-input w-full rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-sm text-lj-dark tabular-nums"
+                    />
+                  </div>
+
+                  <div class="col-span-2 sm:col-span-1 bg-lj-white rounded-lg border border-lj-border px-3 py-2 flex items-center justify-between sm:block">
+                    <span class="text-[10px] font-semibold uppercase tracking-wide text-lj-textMuted block">Subtotal</span>
+                    <span class="item-subtotal text-sm font-bold text-lj-dark tabular-nums">${formatBRL(subtotal)}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        // Eventos dos campos de cada item (sem re-renderizar o DOM ao digitar)
+        container.querySelectorAll('.item-input').forEach((input) => {
+          const eventName = input.tagName === 'SELECT' ? 'change' : 'input';
+          input.addEventListener(eventName, (e) => {
+            const idx = Number(e.target.dataset.idx);
+            const field = e.target.dataset.field;
+            const item = state.quote.items[idx];
+            if (!item) return;
+
+            if (field === 'quantity' || field === 'unitPrice') {
+              const parsed = parseFloat(String(e.target.value).replace(',', '.'));
+              item[field] = Number.isFinite(parsed) ? parsed : 0;
+              const card = e.target.closest('.item-card');
+              const subEl = card?.querySelector('.item-subtotal');
+              if (subEl) subEl.textContent = formatBRL(calculateItemSubtotal(item));
+              updateTotalsDisplay();
+            } else {
+              item[field] = e.target.value;
+            }
+            persistDraft();
+          });
+        });
+
+        // Ações de reordenar e excluir
+        container.querySelectorAll('[data-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.idx);
+            const action = btn.dataset.action;
+            if (action === 'move-up' && idx > 0) {
+              const arr = state.quote.items;
+              [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+              persistDraft();
+              renderItemsList();
+            } else if (action === 'move-down' && idx < state.quote.items.length - 1) {
+              const arr = state.quote.items;
+              [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+              persistDraft();
+              renderItemsList();
+            } else if (action === 'remove') {
+              state.quote.items.splice(idx, 1);
+              persistDraft();
+              renderItemsList();
+              updateTotalsDisplay();
+              showToast('Item removido do orçamento.');
+            }
+          });
+        });
+      }
+
+      function renderObservationsList() {
+        const container = document.getElementById('observations-list');
+        const obs = state.quote.observations || [];
+
+        if (obs.length === 0) {
+          container.innerHTML = `<p class="text-xs text-lj-textMuted italic">Nenhuma observação cadastrada.</p>`;
+          return;
+        }
+
+        container.innerHTML = obs
+          .map(
+            (text, idx) => `
+            <div class="flex items-start gap-2">
+              <span class="mt-2.5 w-5 h-5 rounded-full bg-lj-gold text-lj-dark text-[11px] font-bold flex items-center justify-center shrink-0">✓</span>
+              <input
+                type="text"
+                data-obs-idx="${idx}"
+                value="${escapeHtml(text)}"
+                placeholder="Digite uma observação..."
+                class="obs-input flex-1 rounded-lg border border-lj-border bg-lj-white px-3 py-2 text-xs sm:text-sm text-lj-dark"
+              />
+              <button
+                type="button"
+                data-remove-obs="${idx}"
+                class="mt-0.5 p-2 rounded-lg bg-lj-soft hover:bg-lj-dark hover:text-lj-gold text-lj-textSec border border-lj-border cursor-pointer transition-colors"
+                title="Remover observação"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          `
+          )
+          .join('');
+
+        container.querySelectorAll('.obs-input').forEach((input) => {
+          input.addEventListener('input', (e) => {
+            const idx = Number(e.target.dataset.obsIdx);
+            state.quote.observations[idx] = e.target.value;
+            persistDraft();
+          });
+        });
+
+        container.querySelectorAll('[data-remove-obs]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.removeObs);
+            state.quote.observations.splice(idx, 1);
+            persistDraft();
+            renderObservationsList();
+          });
+        });
+      }
+
+      function updateTotalsDisplay() {
+        const total = calculateQuoteTotal();
+        const count = (state.quote.items || []).length;
+        document.getElementById('form-grand-total').textContent = formatBRL(total);
+        document.getElementById('items-count-label').textContent =
+          count === 1 ? '1 item cadastrado' : `${count} itens cadastrados`;
+      }
+
+      // =========================================================================
+      // 8. RENDERIZAÇÃO FIEL DAS PÁGINAS A4 (PRÉVIA, PDF E IMPRESSÃO)
+      // =========================================================================
+      function buildPdfPagesHtml() {
+        const q = state.quote;
+        const c = state.company;
+        const items = q.items || [];
+        const total = calculateQuoteTotal(q);
+        const logoSrc = state.logoPngDataUrl || drawVectorLJOnCanvas(256);
+
+        // Divide itens com inteligência: até 10 itens ficam na Página 1; excedentes ganham página extra limpa
+        const FIRST_PAGE_MAX = 10;
+        const EXTRA_PAGE_MAX = 16;
+        const itemChunks = [];
+
+        if (items.length <= FIRST_PAGE_MAX) {
+          itemChunks.push(items);
+        } else {
+          itemChunks.push(items.slice(0, FIRST_PAGE_MAX));
+          let cursor = FIRST_PAGE_MAX;
+          while (cursor < items.length) {
+            itemChunks.push(items.slice(cursor, cursor + EXTRA_PAGE_MAX));
+            cursor += EXTRA_PAGE_MAX;
+          }
+        }
+
+        const totalPages = itemChunks.length + 1; // páginas de itens + página final de termos
+        const compactRows = items.length >= 7;
+        const rowPadY = compactRows ? '7px' : '10px';
+        const rowFontSize = compactRows ? '11px' : '11.5px';
+
+        // Helper de tabela de itens
+        const buildItemsTable = (chunk, startIndex, includeTotalBar) => {
+          const rowsHtml =
+            chunk.length === 0
+              ? `<tr>
+                  <td colspan="7" style="padding: 18px; text-align: center; color: #777777; font-size: 12px; border-bottom: 1px solid #E8E8E8;">
+                    Nenhum item informado neste orçamento.
+                  </td>
+                </tr>`
+              : chunk
+                  .map((item, localIdx) => {
+                    const globalIdx = startIndex + localIdx + 1;
+                    const rowBg = localIdx % 2 === 0 ? '#FFFFFF' : '#F5F5F5';
+                    const sub = calculateItemSubtotal(item);
+                    return `
+                      <tr style="background-color: ${rowBg};">
+                        <td style="padding: ${rowPadY} 8px; text-align: center; font-weight: 600; color: #333333; font-size: ${rowFontSize}; border-bottom: 1px solid #E8E8E8;">${globalIdx}</td>
+                        <td style="padding: ${rowPadY} 10px; text-align: left; font-weight: 500; color: #333333; font-size: ${rowFontSize}; border-bottom: 1px solid #E8E8E8; line-height: 1.35;">${escapeHtml(item.description || '—')}</td>
+                        <td style="padding: ${rowPadY} 8px; text-align: left; color: #555555; font-size: 10.5px; border-bottom: 1px solid #E8E8E8; line-height: 1.3;">${escapeHtml(item.type || 'Mão de obra e material')}</td>
+                        <td style="padding: ${rowPadY} 6px; text-align: center; color: #555555; font-size: ${rowFontSize}; border-bottom: 1px solid #E8E8E8;">${escapeHtml(item.unit || 'm²')}</td>
+                        <td style="padding: ${rowPadY} 8px; text-align: right; color: #333333; font-size: ${rowFontSize}; border-bottom: 1px solid #E8E8E8; white-space: nowrap;">${formatQtyBR(item.quantity)}</td>
+                        <td style="padding: ${rowPadY} 8px; text-align: right; color: #333333; font-size: ${rowFontSize}; border-bottom: 1px solid #E8E8E8; white-space: nowrap;">${formatBRL(item.unitPrice)}</td>
+                        <td style="padding: ${rowPadY} 10px; text-align: right; font-weight: 600; color: #333333; font-size: ${rowFontSize}; border-bottom: 1px solid #E8E8E8; white-space: nowrap;">${formatBRL(sub)}</td>
+                      </tr>
+                    `;
+                  })
+                  .join('');
+
+          const totalBarHtml = includeTotalBar
+            ? `
+              <div style="margin-top: 12px; background-color: #333333; border-radius: 6px; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; border-left: 5px solid #FDB300;">
+                <span style="color: #FFFFFF; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em;">TOTAL DO ORÇAMENTO</span>
+                <span style="color: #FDB300; font-size: 20px; font-weight: 700; letter-spacing: -0.01em;">${formatBRL(total)}</span>
+              </div>
+            `
+            : '';
+
+          return `
+            <div style="border: 1px solid #E8E8E8; border-radius: 6px; overflow: hidden;">
+              <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                <thead>
+                  <tr style="background-color: #333333; color: #FFFFFF;">
+                    <th style="width: 44px; padding: 10px 6px; text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Item</th>
+                    <th style="width: 230px; padding: 10px 10px; text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Descrição</th>
+                    <th style="width: 126px; padding: 10px 8px; text-align: left; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Tipo</th>
+                    <th style="width: 48px; padding: 10px 6px; text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Unid.</th>
+                    <th style="width: 54px; padding: 10px 8px; text-align: right; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Qtd.</th>
+                    <th style="width: 96px; padding: 10px 8px; text-align: right; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Valor Unit.</th>
+                    <th style="width: 112px; padding: 10px 10px; text-align: right; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;">Valor Total</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+            </div>
+            ${totalBarHtml}
+          `;
+        };
+
+        const pagesHtml = [];
+
+        // ==================== PÁGINA 1 ====================
+        const isLastItemsOnPage1 = itemChunks.length === 1;
+        pagesHtml.push(`
+          <div class="pdf-page" data-page-number="1">
+            <!-- Faixa Superior em #333333 com filete inferior 4px #FDB300 -->
+            <div style="background-color: #333333; border-bottom: 4px solid #FDB300; padding: 22px 40px; display: flex; align-items: center; justify-content: space-between; gap: 20px;">
+              <div style="display: flex; align-items: center; gap: 16px;">
+                <img src="${logoSrc}" alt="Logo LJ" style="width: 64px; height: 64px; border-radius: 6px; display: block; border: 1px solid #555555;" />
+                <div>
+                  <div style="color: #FFFFFF; font-size: 17px; font-weight: 600; line-height: 1.25; max-width: 240px;">
+                    ${escapeHtml(c.segment || 'Calhas e Impermeabilização')}
+                  </div>
+                  <div style="color: #E8E8E8; font-size: 11px; font-weight: 400; margin-top: 3px;">
+                    Contato: ${escapeHtml(c.contact || '(13) 99605-5022')}
+                  </div>
+                </div>
+              </div>
+
+              <div style="text-align: right;">
+                <div style="color: #FDB300; font-size: 21px; font-weight: 700; line-height: 1.15; letter-spacing: -0.01em;">
+                  Proposta de Orçamento
+                </div>
+                <div style="color: #E8E8E8; font-size: 12px; font-weight: 400; margin-top: 6px;">
+                  Data de Emissão: <strong style="color: #FFFFFF; font-weight: 600;">${formatDateBR(q.issueDate)}</strong>
+                </div>
+                ${
+                  q.code
+                    ? `<div style="color: #D4D4D4; font-size: 11px; margin-top: 2px;">Ref.: ${escapeHtml(q.code)}</div>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            <!-- Corpo da Página 1 -->
+            <div style="padding: 26px 40px 20px 40px; flex: 1; display: flex; flex-direction: column;">
+              <!-- Cartão de Dados do Cliente -->
+              <div style="background-color: #F5F5F5; border-left: 4px solid #FDB300; border-radius: 6px; padding: 16px 20px; margin-bottom: 22px;">
+                <div style="display: grid; grid-template-columns: 1.45fr 1fr; gap: 10px 20px;">
+                  <div>
+                    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #777777;">Cliente</div>
+                    <div style="font-size: 13px; font-weight: 600; color: #333333; margin-top: 2px;">${escapeHtml(q.client || '—')}</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #777777;">Telefone</div>
+                    <div style="font-size: 13px; font-weight: 500; color: #333333; margin-top: 2px;">${escapeHtml(q.phone || '—')}</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #777777;">Endereço da Obra</div>
+                    <div style="font-size: 12.5px; font-weight: 500; color: #333333; margin-top: 2px; line-height: 1.35;">${escapeHtml(q.address || '—')}</div>
+                  </div>
+                  <div>
+                    <div style="font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: #777777;">Obra</div>
+                    <div style="font-size: 12.5px; font-weight: 600; color: #333333; margin-top: 2px;">${escapeHtml(q.obra || '—')}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Seção Descrição da Obra -->
+              <div style="margin-bottom: 22px;">
+                <div style="margin-bottom: 10px;">
+                  <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #333333;">Descrição da Obra</h3>
+                  <div style="width: 44px; height: 3px; background-color: #FDB300; margin-top: 4px; border-radius: 2px;"></div>
+                </div>
+                <p style="margin: 0; font-size: 12.5px; line-height: 1.65; color: #333333; text-align: justify;">
+                  ${escapeHtml(q.description || '').replace(/\n/g, '<br/>')}
+                </p>
+                <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+                  <div style="text-align: right; border-right: 3px solid #FDB300; padding-right: 12px;">
+                    <div style="font-size: 12.5px; font-weight: 700; color: #333333;">Att, ${escapeHtml(c.responsible || 'Israel de Carvalho Junior')}</div>
+                    <div style="font-size: 11px; font-weight: 500; color: #666666;">${escapeHtml(c.role || 'Sócio')}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Seção Orçamento (Tabela) -->
+              <div style="flex: 1;">
+                <div style="margin-bottom: 10px;">
+                  <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #333333;">Orçamento</h3>
+                  <div style="width: 44px; height: 3px; background-color: #FDB300; margin-top: 4px; border-radius: 2px;"></div>
+                </div>
+                ${buildItemsTable(itemChunks[0], 0, isLastItemsOnPage1)}
+              </div>
+            </div>
+
+            <!-- Rodapé Discreto da Página 1 -->
+            <div style="padding: 12px 40px; border-top: 1px solid #E8E8E8; display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: #777777; background-color: #FFFFFF;">
+              <span>${escapeHtml(c.segment || 'Calhas e Impermeabilização')} • Contato: ${escapeHtml(c.contact || '(13) 99605-5022')}</span>
+              <span style="font-weight: 600; color: #555555;">Página 1 de ${totalPages}</span>
+            </div>
+          </div>
+        `);
+
+        // ==================== PÁGINAS INTERMEDIÁRIAS (CASO HAJA >10 ITENS) ====================
+        let runningIndex = itemChunks[0].length;
+        for (let cIdx = 1; cIdx < itemChunks.length; cIdx++) {
+          const pageNum = cIdx + 1;
+          const isFinalChunk = cIdx === itemChunks.length - 1;
+          pagesHtml.push(`
+            <div class="pdf-page" data-page-number="${pageNum}">
+              <!-- Mini Cabeçalho -->
+              <div style="padding: 18px 40px 14px 40px; border-bottom: 3px solid #FDB300; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <img src="${logoSrc}" alt="Logo LJ" style="width: 38px; height: 38px; border-radius: 4px; display: block;" />
+                  <span style="font-size: 13px; font-weight: 700; color: #333333;">${escapeHtml(c.segment || 'Calhas e Impermeabilização')}</span>
+                </div>
+                <div style="font-size: 11.5px; font-weight: 500; color: #555555;">
+                  Proposta de Orçamento — <strong style="color: #333333;">${escapeHtml(q.client || 'Cliente')}</strong>
+                </div>
+              </div>
+
+              <div style="padding: 26px 40px 20px 40px; flex: 1;">
+                <div style="margin-bottom: 12px;">
+                  <h3 style="margin: 0; font-size: 15px; font-weight: 700; color: #333333;">Orçamento (Continuação)</h3>
+                  <div style="width: 44px; height: 3px; background-color: #FDB300; margin-top: 4px; border-radius: 2px;"></div>
+                </div>
+                ${buildItemsTable(itemChunks[cIdx], runningIndex, isFinalChunk)}
+              </div>
+
+              <div style="padding: 12px 40px; border-top: 1px solid #E8E8E8; display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: #777777;">
+                <span>${escapeHtml(c.segment || 'Calhas e Impermeabilização')} • Contato: ${escapeHtml(c.contact || '(13) 99605-5022')}</span>
+                <span style="font-weight: 600; color: #555555;">Página ${pageNum} de ${totalPages}</span>
+              </div>
+            </div>
+          `);
+          runningIndex += itemChunks[cIdx].length;
+        }
+
+        // ==================== PÁGINA FINAL (PÁGINA 2 NO PADRÃO): TERMOS E CONDIÇÕES ====================
+        const validObs = (q.observations || []).filter((txt) => String(txt || '').trim() !== '');
+        const obsHtml = validObs.length
+          ? validObs
+              .map(
+                (txt) => `
+                <div style="display: flex; align-items: flex-start; gap: 12px; padding: 9px 14px; background-color: #F5F5F5; border-radius: 6px; border: 1px solid #E8E8E8;">
+                  <span style="width: 20px; height: 20px; border-radius: 50%; background-color: #FDB300; color: #333333; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px;">✓</span>
+                  <span style="font-size: 12.5px; color: #333333; line-height: 1.5; font-weight: 400;">${escapeHtml(txt)}</span>
+                </div>
+              `
+              )
+              .join('')
+          : `<p style="font-size: 12px; color: #777777; margin: 0;">Sem observações adicionais.</p>`;
+
+        pagesHtml.push(`
+          <div class="pdf-page" data-page-number="${totalPages}">
+            <!-- Mini Cabeçalho Repetido -->
+            <div style="padding: 18px 40px 14px 40px; border-bottom: 3px solid #FDB300; display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 12px;">
+                <img src="${logoSrc}" alt="Logo LJ" style="width: 40px; height: 40px; border-radius: 5px; display: block;" />
+                <div>
+                  <div style="font-size: 13.5px; font-weight: 700; color: #333333; line-height: 1.2;">${escapeHtml(c.segment || 'Calhas e Impermeabilização')}</div>
+                  <div style="font-size: 10.5px; color: #777777;">${escapeHtml(q.obra || 'Proposta Técnica e Comercial')}</div>
+                </div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 11.5px; font-weight: 500; color: #555555;">
+                  Proposta de Orçamento — <strong style="color: #333333;">${escapeHtml(q.client || 'Cliente')}</strong>
+                </div>
+                <div style="font-size: 10.5px; color: #777777; margin-top: 2px;">Emissão: ${formatDateBR(q.issueDate)}</div>
+              </div>
+            </div>
+
+            <!-- Corpo da Página 2 -->
+            <div style="padding: 28px 40px 24px 40px; flex: 1; display: flex; flex-direction: column;">
+              <!-- Seção Termos e Condições -->
+              <div style="margin-bottom: 24px;">
+                <div style="margin-bottom: 14px;">
+                  <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #333333;">Termos e Condições</h3>
+                  <div style="width: 48px; height: 3px; background-color: #FDB300; margin-top: 4px; border-radius: 2px;"></div>
+                </div>
+
+                <!-- 2 Cards de Destaque Lado a Lado -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px;">
+                  <div style="background-color: #333333; border-radius: 8px; padding: 16px 20px; border-left: 5px solid #FDB300;">
+                    <div style="font-size: 11px; font-weight: 500; color: #E8E8E8; text-transform: uppercase; letter-spacing: 0.04em;">
+                      Valor do Orçamento (à vista)
+                    </div>
+                    <div style="font-size: 24px; font-weight: 700; color: #FDB300; margin-top: 4px; line-height: 1.15;">
+                      ${formatBRL(total)}
+                    </div>
+                  </div>
+
+                  <div style="background-color: #F5F5F5; border-radius: 8px; padding: 16px 20px; border: 1.5px solid #333333;">
+                    <div style="font-size: 11px; font-weight: 600; color: #555555; text-transform: uppercase; letter-spacing: 0.04em;">
+                      Validade da Proposta
+                    </div>
+                    <div style="font-size: 22px; font-weight: 700; color: #333333; margin-top: 4px; line-height: 1.15;">
+                      ${formatDateBR(q.validUntil)}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Lista estruturada dos Termos -->
+                <div style="border: 1px solid #E8E8E8; border-radius: 8px; overflow: hidden;">
+                  <div style="padding: 13px 18px; background-color: #FFFFFF; border-bottom: 1px solid #E8E8E8;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #333333; margin-bottom: 3px;">Serviços</div>
+                    <div style="font-size: 12.5px; color: #555555; line-height: 1.55;">${escapeHtml(q.services || '—')}</div>
+                  </div>
+
+                  <div style="padding: 13px 18px; background-color: #F5F5F5; border-bottom: 1px solid #E8E8E8;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #333333; margin-bottom: 3px;">Prazo para execução</div>
+                    <div style="font-size: 12.5px; color: #555555; line-height: 1.55;">${escapeHtml(q.deadline || '—')}</div>
+                  </div>
+
+                  <div style="padding: 13px 18px; background-color: #FFFFFF; border-bottom: 1px solid #E8E8E8;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #333333; margin-bottom: 3px;">Condições de pagamento</div>
+                    <div style="font-size: 12.5px; color: #333333; font-weight: 600; line-height: 1.55;">${escapeHtml(q.paymentTerms || '—')}</div>
+                  </div>
+
+                  <div style="padding: 13px 18px; background-color: #F5F5F5;">
+                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #333333; margin-bottom: 3px;">Garantia</div>
+                    <div style="font-size: 12.5px; color: #555555; line-height: 1.55;">${escapeHtml(q.warranty || '—')}</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Seção Observações Gerais -->
+              <div style="flex: 1;">
+                <div style="margin-bottom: 12px;">
+                  <h3 style="margin: 0; font-size: 15.5px; font-weight: 700; color: #333333;">Observações Gerais</h3>
+                  <div style="width: 48px; height: 3px; background-color: #FDB300; margin-top: 4px; border-radius: 2px;"></div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 9px;">
+                  ${obsHtml}
+                </div>
+              </div>
+            </div>
+
+            <!-- Rodapé Institucional e Validade -->
+            <div style="background-color: #333333; border-top: 4px solid #FDB300; padding: 20px 40px; color: #FFFFFF;">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 18px;">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                  <img src="${logoSrc}" alt="Logo LJ" style="width: 56px; height: 56px; border-radius: 6px; display: block; border: 1px solid #555555;" />
+                  <div>
+                    <div style="font-size: 15px; font-weight: 700; color: #FFFFFF; line-height: 1.2;">${escapeHtml(c.segment || 'Calhas e Impermeabilização')}</div>
+                    <div style="font-size: 11.5px; color: #E8E8E8; margin-top: 4px;">Contato: <strong style="color: #FFFFFF;">${escapeHtml(c.contact || '(13) 99605-5022')}</strong></div>
+                    <div style="font-size: 11.5px; color: #E8E8E8; margin-top: 1px;">Responsável: ${escapeHtml(c.responsible || 'Israel de Carvalho Junior')}</div>
+                  </div>
+                </div>
+
+                <div style="text-align: right;">
+                  <div style="font-size: 11px; color: #E8E8E8;">Este orçamento tem validade até:</div>
+                  <div style="font-size: 20px; font-weight: 700; color: #FDB300; margin-top: 2px;">${formatDateBR(q.validUntil)}</div>
+                  <div style="font-size: 10px; color: #D4D4D4; margin-top: 6px;">Página ${totalPages} de ${totalPages}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `);
+
+        return { pagesHtml, totalPages };
+      }
+
+      // Renderiza a prévia A4 escalonada para o tamanho real da tela do celular/desktop
+      function renderPreviewPages() {
+        const wrapper = document.getElementById('preview-wrapper');
+        if (!wrapper) return;
+
+        const { pagesHtml, totalPages } = buildPdfPagesHtml();
+        const availableWidth = Math.max(280, wrapper.clientWidth || window.innerWidth - 28);
+        const scale = Math.min(1, availableWidth / 794);
+        const scaledWidth = Math.round(794 * scale);
+        const scaledHeight = Math.round(1123 * scale);
+
+        document.getElementById('preview-page-count-info').textContent =
+          `${totalPages} páginas A4 • Escala ${Math.round(scale * 100)}%`;
+
+        wrapper.innerHTML = pagesHtml
+          .map(
+            (pageMarkup, idx) => `
+              <div class="w-full flex flex-col items-center">
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-lj-textMuted mb-1.5">
+                  Página ${idx + 1} de ${totalPages}
+                </div>
+                <div class="preview-scale-shell rounded-md shadow-md border border-lj-border bg-lj-white" style="width: ${scaledWidth}px; height: ${scaledHeight}px;">
+                  <div class="preview-scale-inner" style="transform: scale(${scale});">
+                    ${pageMarkup}
+                  </div>
+                </div>
+              </div>
+            `
+          )
+          .join('');
+      }
+
+      // =========================================================================
+      // 9. EXPORTAÇÃO REAL EM PDF (html2canvas + jsPDF) E COMPARTILHAMENTO
+      // =========================================================================
+      async function buildPdfBlob() {
+        if (!window.html2canvas || !window.jspdf) {
+          throw new Error('Bibliotecas de PDF ainda estão carregando. Verifique sua conexão na primeira abertura.');
+        }
+
+        // Garante fonte Poppins carregada antes da renderização
+        if (document.fonts && document.fonts.ready) {
+          await document.fonts.ready;
+        }
+        if (!state.logoPngDataUrl) {
+          state.logoPngDataUrl = await generateLogoPngDataUrl(256);
+        }
+
+        const stage = document.getElementById('pdf-capture-stage');
+        const { pagesHtml } = buildPdfPagesHtml();
+        stage.innerHTML = pagesHtml.join('');
+
+        // Pequena pausa para layout e decodificação da imagem do logo
+        await new Promise((r) => setTimeout(r, 120));
+
+        const pageNodes = Array.from(stage.querySelectorAll('.pdf-page'));
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({
+          orientation: 'portrait',
+          unit: 'mm',
+          format: 'a4',
+          compress: true,
+        });
+
+        for (let i = 0; i < pageNodes.length; i++) {
+          const node = pageNodes[i];
+          const canvas = await window.html2canvas(node, {
+            scale: 2.5,
+            useCORS: true,
+            allowTaint: false,
+            backgroundColor: '#FFFFFF',
+            width: 794,
+            height: 1123,
+            windowWidth: 794,
+            windowHeight: 1123,
+            scrollX: 0,
+            scrollY: 0,
+          });
+
+          const imgData = canvas.toDataURL('image/jpeg', 0.96);
+          if (i > 0) doc.addPage('a4', 'portrait');
+          doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+        }
+
+        stage.innerHTML = '';
+        return {
+          blob: doc.output('blob'),
+          filename: buildQuoteFilename('pdf'),
+        };
+      }
+
+      async function handleDownloadPdf() {
+        setLoading(true, 'Gerando PDF em alta definição...', 'Montando páginas A4 com fonte Poppins');
+        try {
+          const { blob, filename } = await buildPdfBlob();
+          triggerFileDownload(blob, filename);
+          showToast(`PDF salvo: ${filename}`);
+        } catch (err) {
+          console.error('Erro ao gerar PDF:', err);
+          showToast(err.message || 'Erro ao gerar PDF. Tente usar "Imprimir / PDF Vetorial".');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function handleSharePdf() {
+        setLoading(true, 'Preparando PDF para envio...', 'Pronto para WhatsApp ou e-mail');
+        try {
+          const { blob, filename } = await buildPdfBlob();
+          const file = new File([blob], filename, { type: 'application/pdf' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: filename.replace(/\.pdf$/i, ''),
+              text: `Proposta de Orçamento — ${state.company.segment}`,
+              files: [file],
+            });
+            showToast('Orçamento compartilhado com sucesso.');
+          } else {
+            triggerFileDownload(blob, filename);
+            showToast('Compartilhamento nativo indisponível; PDF baixado.');
+          }
+        } catch (err) {
+          if (err && err.name !== 'AbortError') {
+            console.error('Erro ao compartilhar PDF:', err);
+            showToast('Não foi possível compartilhar o PDF.');
+          }
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function handlePrintVector() {
+        const printStage = document.getElementById('print-stage');
+        const { pagesHtml } = buildPdfPagesHtml();
+        printStage.innerHTML = pagesHtml.join('');
+        window.print();
+      }
+
+      // =========================================================================
+      // 10. EXPORTAÇÃO REAL EM EXCEL (.XLSX) COM EXCELJS, LOGO E FÓRMULAS NATIVAS
+      // =========================================================================
+      async function handleDownloadExcel() {
+        setLoading(true, 'Gerando planilha Excel (.xlsx)...', 'Aplicando fórmulas, estilos e logo LJ');
+        try {
+          if (!window.ExcelJS) {
+            throw new Error('Biblioteca ExcelJS indisponível. Abra com internet ao menos uma vez.');
+          }
+
+          if (!state.logoPngDataUrl) {
+            state.logoPngDataUrl = await generateLogoPngDataUrl(256);
+          }
+
+          const q = state.quote;
+          const c = state.company;
+          const items = q.items || [];
+          const grandTotal = calculateQuoteTotal(q);
+
+          const workbook = new window.ExcelJS.Workbook();
+          workbook.creator = c.responsible || 'LJ Calhas e Impermeabilização';
+          workbook.created = new Date();
+
+          const ws = workbook.addWorksheet('Orçamento', {
+            views: [{ showGridLines: false }],
+            pageSetup: {
+              paperSize: 9, // A4
+              orientation: 'portrait',
+              fitToPage: true,
+              fitToWidth: 1,
+              fitToHeight: 0,
+              margins: { left: 0.4, right: 0.4, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 },
+            },
+          });
+
+          // Largura das 7 colunas (A até G)
+          ws.columns = [
+            { key: 'colA', width: 9 },   // Item
+            { key: 'colB', width: 38 },  // Descrição
+            { key: 'colC', width: 22 },  // Tipo
+            { key: 'colD', width: 9 },   // Unid.
+            { key: 'colE', width: 10 },  // Qtd.
+            { key: 'colF', width: 16 },  // Valor Unit.
+            { key: 'colG', width: 18 },  // Valor Total
+          ];
+
+          const FONT_FAMILY = 'Poppins';
+          const COLOR_DARK = 'FF333333';
+          const COLOR_GOLD = 'FFFDB300';
+          const COLOR_LIGHT = 'FFE8E8E8';
+          const COLOR_SOFT = 'FFF5F5F5';
+          const COLOR_WHITE = 'FFFFFFFF';
+          const COLOR_TEXT_SEC = 'FF555555';
+          const COLOR_BORDER = 'FFD4D4D4';
+
+          const thinBorder = {
+            top: { style: 'thin', color: { argb: COLOR_LIGHT } },
+            bottom: { style: 'thin', color: { argb: COLOR_LIGHT } },
+            left: { style: 'thin', color: { argb: COLOR_LIGHT } },
+            right: { style: 'thin', color: { argb: COLOR_LIGHT } },
+          };
+
+          // --- CABEÇALHO SUPERIOR (Linhas 1 a 3) ---
+          for (let r = 1; r <= 3; r++) {
+            const row = ws.getRow(r);
+            row.height = r === 1 ? 26 : 20;
+            for (let col = 1; col <= 7; col++) {
+              const cell = row.getCell(col);
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+              cell.font = { name: FONT_FAMILY, color: { argb: COLOR_WHITE }, size: 10 };
+            }
+          }
+
+          ws.mergeCells('B1:D2');
+          ws.getCell('B1').value = c.segment || 'Calhas e Impermeabilização';
+          ws.getCell('B1').font = { name: FONT_FAMILY, size: 15, bold: true, color: { argb: COLOR_WHITE } };
+          ws.getCell('B1').alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+          ws.mergeCells('B3:D3');
+          ws.getCell('B3').value = `Contato: ${c.contact || '(13) 99605-5022'}`;
+          ws.getCell('B3').font = { name: FONT_FAMILY, size: 9.5, color: { argb: COLOR_LIGHT } };
+          ws.getCell('B3').alignment = { vertical: 'middle', horizontal: 'left' };
+
+          ws.mergeCells('E1:G1');
+          ws.getCell('E1').value = 'PROPOSTA DE ORÇAMENTO';
+          ws.getCell('E1').font = { name: FONT_FAMILY, size: 14, bold: true, color: { argb: COLOR_GOLD } };
+          ws.getCell('E1').alignment = { vertical: 'middle', horizontal: 'right' };
+
+          ws.mergeCells('E2:G2');
+          ws.getCell('E2').value = `Data de Emissão: ${formatDateBR(q.issueDate)}`;
+          ws.getCell('E2').font = { name: FONT_FAMILY, size: 10, color: { argb: COLOR_WHITE } };
+          ws.getCell('E2').alignment = { vertical: 'middle', horizontal: 'right' };
+
+          ws.mergeCells('E3:G3');
+          ws.getCell('E3').value = q.code ? `Referência: ${q.code}` : '';
+          ws.getCell('E3').font = { name: FONT_FAMILY, size: 9, color: { argb: COLOR_LIGHT } };
+          ws.getCell('E3').alignment = { vertical: 'middle', horizontal: 'right' };
+
+          // Inserir Logo LJ PNG no topo esquerdo (Coluna A, Linhas 1-3)
+          const logoBase64 = state.logoPngDataUrl.replace(/^data:image\/png;base64,/, '');
+          const logoId = workbook.addImage({ base64: logoBase64, extension: 'png' });
+          ws.addImage(logoId, {
+            tl: { col: 0.12, row: 0.15 },
+            ext: { width: 64, height: 64 },
+          });
+
+          // Linha 4: Filete Amarelo Ouro #FDB300
+          const accentRow = ws.getRow(4);
+          accentRow.height = 5;
+          for (let col = 1; col <= 7; col++) {
+            accentRow.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_GOLD } };
+          }
+
+          ws.getRow(5).height = 10;
+
+          // --- DADOS DO CLIENTE (Linhas 6 a 8) ---
+          const clientRows = [
+            { r: 6, lLabel: 'Cliente:', lVal: q.client || '—', rLabel: 'Telefone:', rVal: q.phone || '—' },
+            { r: 7, lLabel: 'Endereço da Obra:', lVal: q.address || '—', rLabel: 'Obra:', rVal: q.obra || '—' },
+          ];
+
+          clientRows.forEach(({ r, lLabel, lVal, rLabel, rVal }) => {
+            const row = ws.getRow(r);
+            row.height = 24;
+            for (let col = 1; col <= 7; col++) {
+              const cell = row.getCell(col);
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_SOFT } };
+              cell.border = thinBorder;
+            }
+            row.getCell(1).border = {
+              ...thinBorder,
+              left: { style: 'medium', color: { argb: COLOR_GOLD } },
+            };
+
+            ws.mergeCells(`A${r}:D${r}`);
+            ws.getCell(`A${r}`).value = `${lLabel} ${lVal}`;
+            ws.getCell(`A${r}`).font = { name: FONT_FAMILY, size: 10.5, bold: r === 6, color: { argb: COLOR_DARK } };
+            ws.getCell(`A${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+
+            ws.mergeCells(`E${r}:G${r}`);
+            ws.getCell(`E${r}`).value = `${rLabel} ${rVal}`;
+            ws.getCell(`E${r}`).font = { name: FONT_FAMILY, size: 10.5, bold: false, color: { argb: COLOR_DARK } };
+            ws.getCell(`E${r}`).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+          });
+
+          ws.getRow(8).height = 10;
+
+          // --- DESCRIÇÃO DA OBRA (Linhas 9 a 11) ---
+          ws.mergeCells('A9:G9');
+          ws.getRow(9).height = 22;
+          ws.getCell('A9').value = 'Descrição da Obra';
+          ws.getCell('A9').font = { name: FONT_FAMILY, size: 12, bold: true, color: { argb: COLOR_DARK } };
+          ws.getCell('A9').border = { bottom: { style: 'medium', color: { argb: COLOR_GOLD } } };
+
+          ws.mergeCells('A10:G10');
+          const descText = q.description || '';
+          const descLines = Math.max(3, Math.ceil(descText.length / 98));
+          ws.getRow(10).height = descLines * 17 + 8;
+          ws.getCell('A10').value = descText;
+          ws.getCell('A10').font = { name: FONT_FAMILY, size: 10, color: { argb: COLOR_DARK } };
+          ws.getCell('A10').alignment = { vertical: 'top', horizontal: 'left', wrapText: true };
+
+          ws.mergeCells('A11:G11');
+          ws.getRow(11).height = 22;
+          ws.getCell('A11').value = `Att, ${c.responsible || 'Israel de Carvalho Junior'} — ${c.role || 'Sócio'}`;
+          ws.getCell('A11').font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: COLOR_TEXT_SEC } };
+          ws.getCell('A11').alignment = { vertical: 'middle', horizontal: 'right' };
+
+          ws.getRow(12).height = 10;
+
+          // --- SEÇÃO ORÇAMENTO / TABELA DE ITENS ---
+          ws.mergeCells('A13:G13');
+          ws.getRow(13).height = 22;
+          ws.getCell('A13').value = 'Orçamento';
+          ws.getCell('A13').font = { name: FONT_FAMILY, size: 12, bold: true, color: { argb: COLOR_DARK } };
+          ws.getCell('A13').border = { bottom: { style: 'medium', color: { argb: COLOR_GOLD } } };
+
+          // Cabeçalho da Tabela (Linha 14)
+          const headers = ['Item', 'Descrição', 'Tipo', 'Unid.', 'Qtd.', 'Valor Unit.', 'Valor Total'];
+          const headerRow = ws.getRow(14);
+          headerRow.height = 26;
+          headers.forEach((h, i) => {
+            const cell = headerRow.getCell(i + 1);
+            cell.value = h;
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+            cell.font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: COLOR_WHITE } };
+            cell.alignment = {
+              vertical: 'middle',
+              horizontal: i === 0 || i === 3 ? 'center' : i >= 4 ? 'right' : 'left',
+            };
+          });
+
+          // Linhas dos Itens com FÓRMULAS NATIVAS (=E{r}*F{r})
+          const firstItemRow = 15;
+          const safeItems = items.length > 0 ? items : [{ description: '', type: 'Mão de obra e material', unit: 'm²', quantity: 0, unitPrice: 0 }];
+
+          safeItems.forEach((item, idx) => {
+            const r = firstItemRow + idx;
+            const row = ws.getRow(r);
+            const estLines = Math.max(1, Math.ceil(String(item.description || '').length / 36));
+            row.height = Math.max(24, estLines * 17 + 6);
+            const rowFill = idx % 2 === 0 ? COLOR_WHITE : COLOR_SOFT;
+
+            const qtyNum = parseFloat(item.quantity) || 0;
+            const priceNum = parseFloat(item.unitPrice) || 0;
+            const subNum = calculateItemSubtotal(item);
+
+            row.getCell(1).value = idx + 1;
+            row.getCell(2).value = item.description || '';
+            row.getCell(3).value = item.type || 'Mão de obra e material';
+            row.getCell(4).value = item.unit || 'm²';
+            row.getCell(5).value = qtyNum;
+            row.getCell(6).value = priceNum;
+            // Fórmula nativa de subtotal
+            row.getCell(7).value = { formula: `E${r}*F${r}`, result: subNum };
+
+            for (let col = 1; col <= 7; col++) {
+              const cell = row.getCell(col);
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowFill } };
+              cell.border = thinBorder;
+              cell.font = {
+                name: FONT_FAMILY,
+                size: 10,
+                bold: col === 1 || col === 7,
+                color: { argb: col === 3 ? COLOR_TEXT_SEC : COLOR_DARK },
+              };
+              cell.alignment = {
+                vertical: 'middle',
+                horizontal: col === 1 || col === 4 ? 'center' : col >= 5 ? 'right' : 'left',
+                wrapText: col === 2 || col === 3,
+              };
+            }
+
+            row.getCell(5).numFmt = '#,##0.##';
+            row.getCell(6).numFmt = '"R$" #,##0.00';
+            row.getCell(7).numFmt = '"R$" #,##0.00';
+          });
+
+          const lastItemRow = firstItemRow + safeItems.length - 1;
+
+          // Linha do TOTAL GERAL com FÓRMULA =SUM(...)
+          const totalRowIdx = lastItemRow + 1;
+          const totalRow = ws.getRow(totalRowIdx);
+          totalRow.height = 28;
+          ws.mergeCells(`A${totalRowIdx}:F${totalRowIdx}`);
+
+          for (let col = 1; col <= 7; col++) {
+            const cell = totalRow.getCell(col);
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+          }
+
+          totalRow.getCell(1).value = 'TOTAL DO ORÇAMENTO';
+          totalRow.getCell(1).font = { name: FONT_FAMILY, size: 11, bold: true, color: { argb: COLOR_WHITE } };
+          totalRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'right' };
+
+          totalRow.getCell(7).value = {
+            formula: `SUM(G${firstItemRow}:G${lastItemRow})`,
+            result: grandTotal,
+          };
+          totalRow.getCell(7).font = { name: FONT_FAMILY, size: 12, bold: true, color: { argb: COLOR_GOLD } };
+          totalRow.getCell(7).alignment = { vertical: 'middle', horizontal: 'right' };
+          totalRow.getCell(7).numFmt = '"R$" #,##0.00';
+
+          // --- TERMOS E CONDIÇÕES ---
+          let curRow = totalRowIdx + 2;
+          ws.mergeCells(`A${curRow}:G${curRow}`);
+          ws.getRow(curRow).height = 24;
+          ws.getCell(`A${curRow}`).value = 'Termos e Condições';
+          ws.getCell(`A${curRow}`).font = { name: FONT_FAMILY, size: 12, bold: true, color: { argb: COLOR_DARK } };
+          ws.getCell(`A${curRow}`).border = { bottom: { style: 'medium', color: { argb: COLOR_GOLD } } };
+          curRow++;
+
+          // Valor à vista referenciando dinamicamente a célula do Total Geral (=G{totalRowIdx})
+          ws.mergeCells(`A${curRow}:B${curRow}`);
+          ws.mergeCells(`C${curRow}:G${curRow}`);
+          const cashRow = ws.getRow(curRow);
+          cashRow.height = 26;
+          cashRow.getCell(1).value = 'Valor do orçamento (à vista):';
+          cashRow.getCell(1).font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: COLOR_WHITE } };
+          cashRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+          cashRow.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+          cashRow.getCell(3).value = { formula: `=G${totalRowIdx}`, result: grandTotal };
+          cashRow.getCell(3).font = { name: FONT_FAMILY, size: 12, bold: true, color: { argb: COLOR_GOLD } };
+          cashRow.getCell(3).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+          cashRow.getCell(3).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+          cashRow.getCell(3).numFmt = '"R$" #,##0.00';
+          for (let col = 1; col <= 7; col++) {
+            cashRow.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+          }
+          curRow++;
+
+          const termFields = [
+            { label: 'Serviços:', value: q.services || '—' },
+            { label: 'Prazo para execução:', value: q.deadline || '—' },
+            { label: 'Condições de pagamento:', value: q.paymentTerms || '—' },
+            { label: 'Garantia:', value: q.warranty || '—' },
+          ];
+
+          termFields.forEach((tf, idx) => {
+            ws.mergeCells(`A${curRow}:B${curRow}`);
+            ws.mergeCells(`C${curRow}:G${curRow}`);
+            const rObj = ws.getRow(curRow);
+            const lines = Math.max(1, Math.ceil(String(tf.value).length / 68));
+            rObj.height = Math.max(24, lines * 17 + 8);
+            const bg = idx % 2 === 0 ? COLOR_WHITE : COLOR_SOFT;
+
+            rObj.getCell(1).value = tf.label;
+            rObj.getCell(1).font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: COLOR_DARK } };
+            rObj.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+            rObj.getCell(3).value = tf.value;
+            rObj.getCell(3).font = { name: FONT_FAMILY, size: 10, color: { argb: COLOR_TEXT_SEC } };
+            rObj.getCell(3).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true };
+
+            for (let col = 1; col <= 7; col++) {
+              rObj.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+              rObj.getCell(col).border = thinBorder;
+            }
+            curRow++;
+          });
+
+          curRow++;
+
+          // --- OBSERVAÇÕES GERAIS ---
+          ws.mergeCells(`A${curRow}:G${curRow}`);
+          ws.getRow(curRow).height = 24;
+          ws.getCell(`A${curRow}`).value = 'Observações Gerais';
+          ws.getCell(`A${curRow}`).font = { name: FONT_FAMILY, size: 12, bold: true, color: { argb: COLOR_DARK } };
+          ws.getCell(`A${curRow}`).border = { bottom: { style: 'medium', color: { argb: COLOR_GOLD } } };
+          curRow++;
+
+          const obsList = (q.observations || []).filter((o) => String(o || '').trim() !== '');
+          obsList.forEach((obsText) => {
+            ws.mergeCells(`A${curRow}:G${curRow}`);
+            const rObj = ws.getRow(curRow);
+            const lines = Math.max(1, Math.ceil(obsText.length / 88));
+            rObj.height = Math.max(22, lines * 17 + 6);
+            rObj.getCell(1).value = `✓  ${obsText}`;
+            rObj.getCell(1).font = { name: FONT_FAMILY, size: 10, color: { argb: COLOR_DARK } };
+            rObj.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', wrapText: true, indent: 1 };
+            rObj.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_SOFT } };
+            rObj.getCell(1).border = thinBorder;
+            curRow++;
+          });
+
+          curRow++;
+
+          // --- RODAPÉ INSTITUCIONAL E VALIDADE ---
+          ws.mergeCells(`A${curRow}:D${curRow}`);
+          ws.mergeCells(`E${curRow}:G${curRow}`);
+          const footerRow1 = ws.getRow(curRow);
+          footerRow1.height = 24;
+          for (let col = 1; col <= 7; col++) {
+            footerRow1.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+            footerRow1.getCell(col).border = { top: { style: 'medium', color: { argb: COLOR_GOLD } } };
+          }
+          footerRow1.getCell(1).value = `${c.segment || 'Calhas e Impermeabilização'} • Contato: ${c.contact || '(13) 99605-5022'}`;
+          footerRow1.getCell(1).font = { name: FONT_FAMILY, size: 10, bold: true, color: { argb: COLOR_WHITE } };
+          footerRow1.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+          footerRow1.getCell(5).value = `Validade: ${formatDateBR(q.validUntil)}`;
+          footerRow1.getCell(5).font = { name: FONT_FAMILY, size: 11, bold: true, color: { argb: COLOR_GOLD } };
+          footerRow1.getCell(5).alignment = { vertical: 'middle', horizontal: 'right' };
+
+          curRow++;
+          ws.mergeCells(`A${curRow}:G${curRow}`);
+          const footerRow2 = ws.getRow(curRow);
+          footerRow2.height = 20;
+          for (let col = 1; col <= 7; col++) {
+            footerRow2.getCell(col).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: COLOR_DARK } };
+          }
+          footerRow2.getCell(1).value = `Responsável: ${c.responsible || 'Israel de Carvalho Junior'} (${c.role || 'Sócio'})`;
+          footerRow2.getCell(1).font = { name: FONT_FAMILY, size: 9.5, color: { argb: COLOR_LIGHT } };
+          footerRow2.getCell(1).alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+
+          // Gera e baixa o arquivo .xlsx
+          const buffer = await workbook.xlsx.writeBuffer();
+          const blob = new Blob([buffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          });
+          const filename = buildQuoteFilename('xlsx');
+          triggerFileDownload(blob, filename);
+          showToast(`Excel gerado: ${filename}`);
+        } catch (err) {
+          console.error('Erro ao gerar Excel:', err);
+          showToast(err.message || 'Erro ao gerar arquivo Excel (.xlsx).');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function triggerFileDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(url);
+          link.remove();
+        }, 1200);
+      }
+
+      // =========================================================================
+      // 11. HISTÓRICO DE ORÇAMENTOS SALVOS E BACKUP JSON
+      // =========================================================================
+      function updateSavedCountBadge() {
+        const badge = document.getElementById('saved-count-badge');
+        if (badge) badge.textContent = String(state.savedQuotes.length);
+      }
+
+      function handleSaveCurrentQuote() {
+        const nowIso = new Date().toISOString();
+        if (!state.quote.id) {
+          state.quote.id = generateUid();
+        }
+        state.quote.updatedAt = nowIso;
+
+        const snapshot = JSON.parse(JSON.stringify(state.quote));
+        const existingIdx = state.savedQuotes.findIndex((item) => item.id === snapshot.id);
+        if (existingIdx >= 0) {
+          state.savedQuotes[existingIdx] = snapshot;
+        } else {
+          state.savedQuotes.unshift(snapshot);
+        }
+
+        persistDraft();
+        persistSavedQuotes();
+        document.getElementById('editing-indicator').textContent = 'Editando salvo';
+        renderSavedQuotesList();
+        showToast('Orçamento salvo no histórico local!');
+      }
+
+      function renderSavedQuotesList() {
+        const container = document.getElementById('saved-quotes-list');
+        const query = (state.searchQuery || '').trim().toLowerCase();
+
+        const filtered = state.savedQuotes.filter((q) => {
+          if (!query) return true;
+          const haystack = [q.client, q.obra, q.address, q.code, q.phone].join(' ').toLowerCase();
+          return haystack.includes(query);
+        });
+
+        if (filtered.length === 0) {
+          container.innerHTML = `
+            <div class="bg-lj-white rounded-xl border border-lj-light p-8 text-center">
+              <div class="w-12 h-12 rounded-full bg-lj-soft border border-lj-border flex items-center justify-center mx-auto mb-3 text-lj-textSec">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m6.75 12H9m1.5-12H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-lj-dark">
+                ${state.savedQuotes.length === 0 ? 'Nenhum orçamento salvo ainda' : 'Nenhum resultado encontrado'}
+              </p>
+              <p class="text-xs text-lj-textMuted mt-1">
+                ${
+                  state.savedQuotes.length === 0
+                    ? 'Toque no botão "Salvar" na barra inferior para guardar o orçamento atual.'
+                    : 'Tente buscar por outro nome de cliente ou obra.'
+                }
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = filtered
+          .map((q) => {
+            const total = calculateQuoteTotal(q);
+            const isCurrent = state.quote.id && state.quote.id === q.id;
+            return `
+              <div class="bg-lj-white rounded-xl border ${isCurrent ? 'border-lj-gold ring-1 ring-lj-gold' : 'border-lj-light'} shadow-sm p-4 space-y-3">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${q.code ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-lj-dark text-lj-gold">${escapeHtml(q.code)}</span>` : ''}
+                      <span class="text-[11px] text-lj-textMuted">${formatDateBR(q.issueDate)}</span>
+                      ${isCurrent ? `<span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-lj-soft text-lj-dark border border-lj-border">Aberto</span>` : ''}
+                    </div>
+                    <h3 class="text-sm sm:text-base font-bold text-lj-dark mt-1 truncate">
+                      ${escapeHtml(q.client || 'Cliente sem nome')}
+                    </h3>
+                    <p class="text-xs text-lj-textSec truncate">
+                      ${escapeHtml(q.obra || 'Serviço não informado')} ${q.address ? `• ${escapeHtml(q.address)}` : ''}
+                    </p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="text-sm sm:text-base font-bold text-lj-dark tabular-nums">${formatBRL(total)}</div>
+                    <div class="text-[10px] text-lj-textMuted">${(q.items || []).length} ${(q.items || []).length === 1 ? 'item' : 'itens'}</div>
+                  </div>
+                </div>
+
+                <div class="pt-2 border-t border-lj-light flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-saved-action="edit"
+                    data-id="${q.id}"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-lj-gold hover:bg-lj-goldHover text-lj-darker text-xs font-bold cursor-pointer transition-colors"
+                  >
+                    Abrir / Editar
+                  </button>
+
+                  <button
+                    type="button"
+                    data-saved-action="duplicate"
+                    data-id="${q.id}"
+                    class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-lj-soft hover:bg-lj-light text-lj-dark text-xs font-semibold border border-lj-border cursor-pointer transition-colors"
+                  >
+                    Duplicar
+                  </button>
+
+                  <button
+                    type="button"
+                    data-saved-action="delete"
+                    data-id="${q.id}"
+                    class="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-lj-dark hover:bg-lj-darker text-lj-light text-xs font-medium cursor-pointer transition-colors"
+                  >
+                    Excluir
+                  </button>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        container.querySelectorAll('[data-saved-action]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const action = btn.dataset.savedAction;
+            const id = btn.dataset.id;
+            const found = state.savedQuotes.find((item) => item.id === id);
+            if (!found) return;
+
+            if (action === 'edit') {
+              state.quote = JSON.parse(JSON.stringify(found));
+              persistDraft();
+              populateFormFromState();
+              switchTab('edit');
+              showToast(`Orçamento de ${found.client || 'cliente'} carregado.`);
+            } else if (action === 'duplicate') {
+              const copy = JSON.parse(JSON.stringify(found));
+              copy.id = null;
+              copy.code = found.code ? `${found.code}-C` : '';
+              copy.issueDate = getTodayIsoLocal();
+              copy.validUntil = addDaysToIsoDate(copy.issueDate, copy.validityDays || 30);
+              state.quote = copy;
+              persistDraft();
+              populateFormFromState();
+              switchTab('edit');
+              showToast('Cópia criada para edição!');
+            } else if (action === 'delete') {
+              openConfirmModal({
+                title: 'Excluir orçamento salvo',
+                message: `Deseja remover definitivamente o orçamento de "${found.client || 'Cliente'}" do histórico?`,
+                confirmLabel: 'Excluir',
+                onConfirm: () => {
+                  state.savedQuotes = state.savedQuotes.filter((item) => item.id !== id);
+                  if (state.quote.id === id) {
+                    state.quote.id = null;
+                    document.getElementById('editing-indicator').textContent = 'Rascunho atual';
+                    persistDraft();
+                  }
+                  persistSavedQuotes();
+                  renderSavedQuotesList();
+                  showToast('Orçamento excluído do histórico.');
+                },
+              });
+            }
+          });
+        });
+      }
+
+      function handleExportBackupJson() {
+        const payload = {
+          app: 'LJ Orçamentos',
+          exportedAt: new Date().toISOString(),
+          company: state.company,
+          shortcuts: state.shortcuts,
+          savedQuotes: state.savedQuotes,
+          currentDraft: state.quote,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const dateTag = getTodayIsoLocal();
+        triggerFileDownload(blob, `LJ-Orcamentos-Backup-${dateTag}.json`);
+        showToast('Backup JSON exportado (com atalhos e configurações)!');
+      }
+
+      function handleImportBackupJson(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (Array.isArray(parsed.savedQuotes)) {
+              const existingIds = new Set(state.savedQuotes.map((q) => q.id));
+              parsed.savedQuotes.forEach((q) => {
+                if (q && typeof q === 'object') {
+                  if (!q.id || existingIds.has(q.id)) {
+                    q.id = generateUid();
+                  }
+                  state.savedQuotes.push(q);
+                }
+              });
+              persistSavedQuotes();
+            }
+            if (Array.isArray(parsed.shortcuts)) {
+              state.shortcuts = parsed.shortcuts.map((sc) => ({
+                id: sc.id || generateUid(),
+                label: String(sc.label || sc.description || 'Serviço').trim(),
+                description: String(sc.description || sc.label || '').trim(),
+                type: String(sc.type || 'Mão de obra e material').trim(),
+                unit: UNIT_OPTIONS.includes(sc.unit) ? sc.unit : 'm²',
+                unitPrice: Number.isFinite(Number(sc.unitPrice)) ? Number(sc.unitPrice) : 0,
+              }));
+              persistShortcuts();
+              renderQuickCatalog();
+            }
+            if (parsed.company && typeof parsed.company === 'object') {
+              state.company = { ...DEFAULT_COMPANY, ...parsed.company };
+              persistCompany();
+              populateFormFromState();
+              refreshLogoAssets();
+            }
+            renderSavedQuotesList();
+            showToast('Backup JSON importado com sucesso!');
+          } catch (err) {
+            console.error('Erro ao importar JSON:', err);
+            showToast('Arquivo JSON inválido.');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // =========================================================================
+      // 11B. SUPORTE PWA OFFLINE (SERVICE WORKER, INSTALAÇÃO E KIT .ZIP)
+      // =========================================================================
+      let deferredInstallPrompt = null;
+
+      function buildPwaManifestString() {
+        const segment = (state.company.segment || 'Calhas e Impermeabilização').trim();
+        const manifest = {
+          name: `LJ Orçamentos — ${segment}`,
+          short_name: 'LJ Orçamentos',
+          description: `Gerador offline de orçamentos em PDF e Excel — ${segment}`,
+          start_url: './',
+          scope: './',
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#333333',
+          theme_color: '#333333',
+          lang: 'pt-BR',
+          icons: [
+            { src: './icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: './icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          ],
+        };
+        return JSON.stringify(manifest, null, 2);
+      }
+
+      function buildServiceWorkerString() {
+        return [
+          "const CACHE_NAME = 'lj-orcamentos-pwa-v1';",
+          'const LOCAL_ASSETS = [',
+          "  './',",
+          "  './index.html',",
+          "  './manifest.json',",
+          "  './icon-192.png',",
+          "  './icon-512.png',",
+          '];',
+          'const CDN_ASSETS = [',
+          "  'https://cdn.tailwindcss.com',",
+          "  'https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap',",
+          "  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',",
+          "  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',",
+          "  'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',",
+          '];',
+          '',
+          "self.addEventListener('install', (event) => {",
+          '  event.waitUntil(',
+          '    caches.open(CACHE_NAME).then(async (cache) => {',
+          '      try { await cache.addAll(LOCAL_ASSETS); } catch (_) {}',
+          '      await Promise.all(',
+          '        CDN_ASSETS.map(async (url) => {',
+          '          try {',
+          '            const resp = await fetch(url);',
+          '            if (resp && resp.ok) { await cache.put(url, resp.clone()); return; }',
+          '          } catch (_) {}',
+          '          try {',
+          "            const opaque = await fetch(new Request(url, { mode: 'no-cors' }));",
+          '            if (opaque) await cache.put(url, opaque);',
+          '          } catch (_) {}',
+          '        })',
+          '      );',
+          '    }).then(() => self.skipWaiting())',
+          '  );',
+          '});',
+          '',
+          "self.addEventListener('activate', (event) => {",
+          '  event.waitUntil(',
+          '    caches.keys().then((keys) =>',
+          '      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))',
+          '    ).then(() => self.clients.claim())',
+          '  );',
+          '});',
+          '',
+          "self.addEventListener('fetch', (event) => {",
+          "  if (event.request.method !== 'GET') return;",
+          "  if (!event.request.url.startsWith('http')) return;",
+          '',
+          "  if (event.request.mode === 'navigate') {",
+          '    event.respondWith(',
+          '      fetch(event.request)',
+          '        .then((resp) => {',
+          '          if (resp && resp.ok) {',
+          '            const clone = resp.clone();',
+          '            caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));',
+          '          }',
+          '          return resp;',
+          '        })',
+          "        .catch(() => caches.match(event.request).then((m) => m || caches.match('./index.html')))",
+          '    );',
+          '    return;',
+          '  }',
+          '',
+          '  event.respondWith(',
+          '    caches.match(event.request).then((cached) => {',
+          '      if (cached) return cached;',
+          '      return fetch(event.request).then((resp) => {',
+          "        if (resp && (resp.ok || resp.type === 'opaque')) {",
+          '          const clone = resp.clone();',
+          '          caches.open(CACHE_NAME).then((c) => c.put(event.request, clone));',
+          '        }',
+          '        return resp;',
+          '      });',
+          '    })',
+          '  );',
+          '});',
+        ].join('\n');
+      }
+
+      function dataUrlToUint8Array(dataUrl) {
+        const base64 = dataUrl.split(',')[1] || '';
+        const bin = atob(base64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+      }
+
+      function crc32(bytes) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) {
+          crc ^= bytes[i];
+          for (let j = 0; j < 8; j++) {
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+          }
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      // Gera arquivo .zip padrão (método STORE) sem dependências externas
+      function createZipBlob(entries) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        entries.forEach(({ name, data }) => {
+          const nameBytes = encoder.encode(name);
+          const contentBytes = typeof data === 'string' ? encoder.encode(data) : data;
+          const crc = crc32(contentBytes);
+          const size = contentBytes.length;
+
+          // Local File Header (30 bytes + nome)
+          const lh = new ArrayBuffer(30 + nameBytes.length);
+          const lv = new DataView(lh);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
+          lv.setUint16(10, 0, true);
+          lv.setUint16(12, 0x5421, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, size, true);
+          lv.setUint32(22, size, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          new Uint8Array(lh, 30).set(nameBytes);
+
+          localParts.push(new Uint8Array(lh), contentBytes);
+
+          // Central Directory Header (46 bytes + nome)
+          const ch = new ArrayBuffer(46 + nameBytes.length);
+          const cv = new DataView(ch);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0x5421, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, size, true);
+          cv.setUint32(24, size, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          new Uint8Array(ch, 46).set(nameBytes);
+
+          centralParts.push(new Uint8Array(ch));
+          offset += 30 + nameBytes.length + size;
+        });
+
+        const cdSize = centralParts.reduce((acc, part) => acc + part.length, 0);
+        const eocd = new ArrayBuffer(22);
+        const ev = new DataView(eocd);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, new Uint8Array(eocd)], {
+          type: 'application/zip',
+        });
+      }
+
+      async function handleDownloadPwaKit() {
+        try {
+          setLoading(true, 'Gerando Kit PWA (.zip)...', 'Preparando manifest, sw.js e ícones LJ');
+          const icon192 = await generateLogoPngDataUrl(192);
+          const icon512 = await generateLogoPngDataUrl(512);
+
+          const zipBlob = createZipBlob([
+            { name: 'manifest.json', data: buildPwaManifestString() },
+            { name: 'sw.js', data: buildServiceWorkerString() },
+            { name: 'icon-192.png', data: dataUrlToUint8Array(icon192) },
+            { name: 'icon-512.png', data: dataUrlToUint8Array(icon512) },
+          ]);
+
+          triggerFileDownload(zipBlob, 'LJ-Orcamentos-Kit-PWA.zip');
+          showToast('Kit PWA (.zip) baixado! Extraia na mesma pasta do index.html.');
+        } catch (err) {
+          console.error('Erro ao gerar Kit PWA:', err);
+          showToast('Não foi possível gerar o Kit PWA.');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function registerPwaServiceWorker() {
+        const isSecureOrigin =
+          window.location.protocol === 'https:' ||
+          window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1';
+
+        if (!('serviceWorker' in navigator) || !isSecureOrigin) return;
+
+        window.addEventListener('load', () => {
+          navigator.serviceWorker
+            .register('./sw.js')
+            .then((reg) => {
+              const badge = document.getElementById('draft-status-badge');
+              if (badge && (reg.active || navigator.serviceWorker.controller)) {
+                badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-lj-gold"></span>PWA Offline Ativo';
+              }
+            })
+            .catch((err) => {
+              console.warn('Service Worker não registrado (normal fora de hospedagem PWA):', err);
+            });
+        });
+      }
+
+      function setupPwaInstallPrompt() {
+        const installBtn = document.getElementById('btn-install-pwa');
+        if (!installBtn) return;
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          installBtn.classList.remove('hidden');
+        });
+
+        installBtn.addEventListener('click', async () => {
+          if (!deferredInstallPrompt) return;
+          deferredInstallPrompt.prompt();
+          const choice = await deferredInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            showToast('LJ Orçamentos instalado no dispositivo!');
+          }
+          deferredInstallPrompt = null;
+          installBtn.classList.add('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+          installBtn.classList.add('hidden');
+          showToast('Aplicativo instalado com sucesso!');
+        });
+      }
+
+      // =========================================================================
+      // 12. NAVEGAÇÃO POR ABAS E BINDING DE EVENTOS
+      // =========================================================================
+      function switchTab(tabName) {
+        state.activeTab = tabName;
+
+        document.getElementById('panel-edit').classList.toggle('hidden', tabName !== 'edit');
+        document.getElementById('panel-preview').classList.toggle('hidden', tabName !== 'preview');
+        document.getElementById('panel-saved').classList.toggle('hidden', tabName !== 'saved');
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const isActive = btn.dataset.tab === tabName;
+          btn.classList.toggle('text-lj-gold', isActive);
+          btn.classList.toggle('font-semibold', isActive);
+          btn.classList.toggle('text-lj-light', !isActive);
+          btn.classList.toggle('font-medium', !isActive);
+          const ind = btn.querySelector('.tab-indicator');
+          if (ind) ind.classList.toggle('hidden', !isActive);
+        });
+
+        if (tabName === 'preview') {
+          renderPreviewPages();
+        } else if (tabName === 'saved') {
+          renderSavedQuotesList();
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      function bindFormEvents() {
+        // Abas
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        // Campos diretos do orçamento
+        const directFields = [
+          ['input-code', 'code'],
+          ['input-client', 'client'],
+          ['input-phone', 'phone'],
+          ['input-address', 'address'],
+          ['input-obra', 'obra'],
+          ['input-description', 'description'],
+          ['input-services', 'services'],
+          ['input-deadline', 'deadline'],
+          ['input-payment', 'paymentTerms'],
+          ['input-warranty', 'warranty'],
+        ];
+
+        directFields.forEach(([id, key]) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener('input', (e) => {
+            state.quote[key] = e.target.value;
+            persistDraft();
+          });
+        });
+
+        // Datas e cálculo automático de validade
+        const issueEl = document.getElementById('input-issue-date');
+        const daysEl = document.getElementById('input-validity-days');
+        const validUntilEl = document.getElementById('input-valid-until');
+
+        issueEl.addEventListener('change', (e) => {
+          state.quote.issueDate = e.target.value;
+          state.quote.validUntil = addDaysToIsoDate(state.quote.issueDate, state.quote.validityDays);
+          validUntilEl.value = state.quote.validUntil;
+          persistDraft();
+        });
+
+        daysEl.addEventListener('input', (e) => {
+          const days = parseInt(e.target.value, 10);
+          state.quote.validityDays = Number.isFinite(days) ? days : 0;
+          if (state.quote.issueDate) {
+            state.quote.validUntil = addDaysToIsoDate(state.quote.issueDate, state.quote.validityDays);
+            validUntilEl.value = state.quote.validUntil;
+          }
+          persistDraft();
+        });
+
+        validUntilEl.addEventListener('change', (e) => {
+          state.quote.validUntil = e.target.value;
+          if (state.quote.issueDate && state.quote.validUntil) {
+            state.quote.validityDays = diffDaysBetweenIso(state.quote.issueDate, state.quote.validUntil);
+            daysEl.value = state.quote.validityDays;
+          }
+          persistDraft();
+        });
+
+        // Adicionar item manual
+        document.getElementById('btn-add-blank-item').addEventListener('click', () => {
+          state.quote.items.push({
+            id: generateUid(),
+            description: '',
+            type: 'Mão de obra e material',
+            unit: 'm²',
+            quantity: 1,
+            unitPrice: 0,
+          });
+          persistDraft();
+          renderItemsList();
+          updateTotalsDisplay();
+        });
+
+        // Adicionar observação
+        document.getElementById('btn-add-observation').addEventListener('click', () => {
+          state.quote.observations.push('');
+          persistDraft();
+          renderObservationsList();
+        });
+
+        // Acordeão Dados da Empresa
+        document.getElementById('btn-toggle-company').addEventListener('click', (e) => {
+          const body = document.getElementById('company-accordion-body');
+          const chevron = document.getElementById('company-chevron');
+          const isHidden = body.classList.toggle('hidden');
+          e.currentTarget.setAttribute('aria-expanded', String(!isHidden));
+          chevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+        });
+
+        // Campos da Empresa
+        const companyFields = [
+          ['input-company-segment', 'segment'],
+          ['input-company-contact', 'contact'],
+          ['input-company-responsible', 'responsible'],
+          ['input-company-role', 'role'],
+          ['input-company-default-desc', 'defaultDescription'],
+        ];
+
+        companyFields.forEach(([id, key]) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          el.addEventListener('input', (e) => {
+            state.company[key] = e.target.value;
+            persistCompany();
+            if (key === 'segment') {
+              const subtitleEl = document.getElementById('header-segment-subtitle');
+              if (subtitleEl) {
+                subtitleEl.textContent = state.company.segment || 'Calhas e Impermeabilização';
+              }
+            }
+          });
+        });
+
+        // Upload de logo PNG/JPG customizado
+        document.getElementById('input-logo-upload').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = async () => {
+            state.company.customLogoDataUrl = String(reader.result || '');
+            persistCompany();
+            await refreshLogoAssets();
+            showToast('Logotipo personalizado atualizado!');
+          };
+          reader.readAsDataURL(file);
+          e.target.value = '';
+        });
+
+        // Restaurar Logo LJ Vetorial
+        document.getElementById('btn-restore-logo').addEventListener('click', async () => {
+          state.company.customLogoDataUrl = null;
+          persistCompany();
+          await refreshLogoAssets();
+          showToast('Logo vetorial LJ restaurado!');
+        });
+
+        // Botão Novo Orçamento no cabeçalho
+        document.getElementById('btn-new-quote').addEventListener('click', () => {
+          openConfirmModal({
+            title: 'Novo orçamento',
+            message: 'Deseja iniciar um orçamento em branco? O orçamento atual continuará disponível se você já o salvou.',
+            confirmLabel: 'Criar novo',
+            onConfirm: () => {
+              state.quote = createBlankQuote();
+              persistDraft();
+              populateFormFromState();
+              switchTab('edit');
+              showToast('Novo orçamento em branco criado.');
+            },
+          });
+        });
+
+        // Botão Configurações no Cabeçalho (abre e rola até Dados da Empresa)
+        document.getElementById('btn-header-settings').addEventListener('click', () => {
+          switchTab('edit');
+          const body = document.getElementById('company-accordion-body');
+          const chevron = document.getElementById('company-chevron');
+          const toggleBtn = document.getElementById('btn-toggle-company');
+          if (body.classList.contains('hidden')) {
+            body.classList.remove('hidden');
+            toggleBtn.setAttribute('aria-expanded', 'true');
+            chevron.style.transform = 'rotate(180deg)';
+          }
+          setTimeout(() => {
+            document.getElementById('card-company-settings')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        });
+
+        // Botões do Gerenciador de Atalhos Rápidos
+        document.getElementById('btn-open-shortcuts-modal').addEventListener('click', openShortcutsModal);
+        document.getElementById('btn-close-shortcuts-modal').addEventListener('click', closeShortcutsModal);
+        document.getElementById('btn-done-shortcuts-modal').addEventListener('click', closeShortcutsModal);
+        document.getElementById('btn-cancel-shortcut-edit').addEventListener('click', () => {
+          resetShortcutForm();
+          renderShortcutsManagerList();
+        });
+        document.getElementById('shortcut-editor-form').addEventListener('submit', handleSubmitShortcutForm);
+        document.getElementById('shortcuts-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'shortcuts-modal') closeShortcutsModal();
+        });
+        document.getElementById('btn-restore-default-shortcuts').addEventListener('click', () => {
+          openConfirmModal({
+            title: 'Restaurar atalhos padrão',
+            message: 'Deseja substituir seus atalhos atuais pelos 9 serviços padrão de calhas, rufos, pingadeiras, manta, coifa e duto?',
+            confirmLabel: 'Restaurar Padrões',
+            onConfirm: () => {
+              state.shortcuts = cloneDefaultShortcuts();
+              persistShortcuts();
+              renderQuickCatalog();
+              resetShortcutForm();
+              renderShortcutsManagerList();
+              showToast('9 atalhos padrão restaurados!');
+            },
+          });
+        });
+
+        // Botões da barra inferior fixa
+        document.getElementById('btn-save-quote').addEventListener('click', handleSaveCurrentQuote);
+        document.getElementById('btn-download-pdf').addEventListener('click', handleDownloadPdf);
+        document.getElementById('btn-download-xlsx').addEventListener('click', handleDownloadExcel);
+
+        // Botões da Prévia PDF
+        document.getElementById('btn-preview-download-pdf').addEventListener('click', handleDownloadPdf);
+        document.getElementById('btn-preview-download-xlsx').addEventListener('click', handleDownloadExcel);
+        document.getElementById('btn-print-vector').addEventListener('click', handlePrintVector);
+        document.getElementById('btn-share-pdf').addEventListener('click', handleSharePdf);
+
+        // Verifica suporte à Web Share API com arquivos (WhatsApp mobile)
+        try {
+          const testFile = new File(['test'], 'test.pdf', { type: 'application/pdf' });
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [testFile] })) {
+            document.getElementById('btn-share-pdf').classList.remove('hidden');
+          }
+        } catch (_) {
+          // Navegador desktop sem suporte a share de arquivos
+        }
+
+        // Busca e Backup na aba Salvos
+        document.getElementById('input-search-saved').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderSavedQuotesList();
+        });
+
+        document.getElementById('btn-export-backup').addEventListener('click', handleExportBackupJson);
+        document.getElementById('input-import-backup').addEventListener('change', (e) => {
+          handleImportBackupJson(e.target.files?.[0]);
+          e.target.value = '';
+        });
+
+        // Recalcula escala da prévia ao rotacionar celular ou redimensionar tela
+        let resizeTimeout = null;
+        window.addEventListener('resize', () => {
+          if (state.activeTab !== 'preview') return;
+          clearTimeout(resizeTimeout);
+          resizeTimeout = setTimeout(renderPreviewPages, 120);
+        });
+
+        // Botão para baixar Kit PWA (.zip)
+        document.getElementById('btn-download-pwa-kit').addEventListener('click', handleDownloadPwaKit);
+      }
+
+      // =========================================================================
+      // 13. INICIALIZAÇÃO
+      // =========================================================================
+      async function init() {
+        loadFromStorage();
+        renderQuickCatalog();
+        populateFormFromState();
+        updateSavedCountBadge();
+        bindFormEvents();
+        registerPwaServiceWorker();
+        setupPwaInstallPrompt();
+        await refreshLogoAssets();
+      }
+
+      document.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>

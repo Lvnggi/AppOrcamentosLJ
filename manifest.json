@@ -1,0 +1,26 @@
+{
+  "name": "LJ Orçamentos — Calhas e Impermeabilização",
+  "short_name": "LJ Orçamentos",
+  "description": "Gerador offline de orçamentos em PDF e Excel — Calhas e Impermeabilização",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#333333",
+  "theme_color": "#333333",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
